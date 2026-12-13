@@ -2,9 +2,27 @@
 
 <p align="center"><a href="README.md">简体中文</a> · <a href="#quick-start">Quick start</a> · <a href="#connect-an-agent">Connect an agent</a> · <a href="#try-it-from-source">Build from source</a> · <a href="https://github.com/sunnyhuihui/jarvis/releases/tag/v0.7.4">Releases</a></p>
 
-A local Markdown knowledge workspace for people and AI agents. The current UI is in Simplified Chinese. The CLI, search and rule-based classification also accept English. Runs on macOS and Linux, with Python 3.11+. No account, model or API key is required.
+## I built the part of Jarvis I wanted most
+
+**“Let's do it the way we did last time.”**
+
+That’s a simple thing to ask an assistant. Try saying it in a fresh chat, especially after switching from Codex to WorkBuddy. Suddenly you’re explaining the whole project again.
+
+Watching *Iron Man*, I always wanted to be able to pick up a conversation with Jarvis right where I left off. I liked the idea of Obsidian’s local files, links and graph, but I never got comfortable with the routine of organizing notes. So I built my own take on **Obsidian + an LLM**. The notes live on my computer, and the assistants I choose can work from the same Markdown files.
 
 ![Graph of fictional product, engineering, reading and daily-life notes](docs/graph.png)
+
+## One note, more than one assistant
+
+After fixing a bug in Codex, I can ask it to draft a note with the cause, the fix and the test that proved it worked. I review it in Jarvis. Two weeks later, I can ask WorkBuddy to find that fix and show me the original note. Both assistants need to [connect to the same vault](#connect-an-agent). Access starts read-only. Choose `suggest` to let an assistant submit drafts.
+
+The same trick works for a recipe you tweaked, a month-end checklist, research assumptions you want to revisit, or the version of a design your client approved.
+
+- **Collect.** Drop a document into the web app or import it from the terminal. An optional [watched folder](docs/watch.md) picks up new and revised files while the server runs, keeping earlier versions.
+- **Distill.** [Extract the key sentences](docs/distill.md), check dates and open questions against the original, then save a note for future answers.
+- **Ask.** Look up a passage and open its source. Connect a model or ask an agent to turn several notes into a checklist. You can also [schedule a daily review draft](docs/journal.md#让助手定时总结) in a connected assistant.
+
+Jarvis runs on macOS and Linux. The UI is in Simplified Chinese. Search, the graph and source excerpts work offline without an account, API key or model download.
 
 The optional [macOS desktop preview](docs/desktop.md) requires macOS 13+ and a matching Jarvis CLI installation. It is ad hoc signed and has not been notarized.
 
