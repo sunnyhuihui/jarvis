@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jarvis-local-kb"
+version = "0.7.4"
+description = "A local, file-first knowledge workspace for people and agents"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.120,<1",
+  "uvicorn>=0.34,<1",
+  "pydantic>=2.10,<3",
+  "pyyaml>=6.0.2,<7",
+  "pypdf>=6.10,<8",
+  "defusedxml>=0.7.1,<1",
+  "pillow>=12,<14",
+]
+
+[project.urls]
+Homepage = "https://github.com/sunnyhuihui/jarvis"
+Documentation = "https://github.com/sunnyhuihui/jarvis/blob/main/README.md"
+Issues = "https://github.com/sunnyhuihui/jarvis/issues"
+
+[project.scripts]
+jarvis = "jarvis.cli:main"
+
+[project.optional-dependencies]
+crypto = ["cryptography>=44.0.0,<53"]
+semantic = ["numpy>=1.26,<3", "onnxruntime>=1.19,<2", "tokenizers>=0.20,<1"]
+mcp = [
+    "mcp>=1.30,<2",
+]
+
+[dependency-groups]
+dev = ["pytest>=8,<10", "httpx2>=2,<3", "ruff>=0.11,<1"]
+
+[[tool.uv.index]]
+url = "https://pypi.org/simple"
+default = true
+
+[tool.setuptools]
+packages = ["jarvis"]
+
+[tool.setuptools.package-data]
+jarvis = ["static/*", "static/assets/*"]
+
+[tool.ruff]
+line-length = 105
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

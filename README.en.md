@@ -1,0 +1,88 @@
+<p align="center"><img src="docs/cover.svg" alt="Jarvis · Markdown memory for you and your AI agents" width="100%"></p>
+
+<p align="center"><a href="README.md">简体中文</a> · <a href="#quick-start">Quick start</a> · <a href="#connect-an-agent">Connect an agent</a> · <a href="#try-it-from-source">Build from source</a> · <a href="https://github.com/sunnyhuihui/jarvis/releases/tag/v0.7.4">Releases</a></p>
+
+A local Markdown knowledge workspace for people and AI agents. The current UI is in Simplified Chinese. The CLI, search and rule-based classification also accept English. Runs on macOS and Linux, with Python 3.11+. No account, model or API key is required.
+
+![Graph of fictional product, engineering, reading and daily-life notes](docs/graph.png)
+
+The optional [macOS desktop preview](docs/desktop.md) requires macOS 13+ and a matching Jarvis CLI installation. It is ad hoc signed and has not been notarized.
+
+## Quick start
+
+Use Python 3.11 or later on Linux or macOS. The [release wheel](https://github.com/sunnyhuihui/jarvis/releases/tag/v0.7.4) includes the web UI. The following command also installs MCP and encrypted backup support.
+
+```sh
+python3 -m venv "$HOME/.jarvis-env"
+source "$HOME/.jarvis-env/bin/activate"
+python -m pip install 'jarvis-local-kb[mcp,crypto] @ https://github.com/sunnyhuihui/jarvis/releases/download/v0.7.4/jarvis_local_kb-0.7.4-py3-none-any.whl'
+jarvis demo --open
+```
+
+Ask **用户访谈如何招募？** to see a source excerpt and a linked note about recruiting people for an interview. Ask **原型评审什么时候？** to see how conflicting dates are handled. Open **对比原文**, keep **评审改期** and archive the older entry. Ask again to see Thursday at 10:00 with a source. Stop with Ctrl+C. This removes all demo data. If the default port is busy, run `jarvis demo --port 7732 --open`.
+
+![Local answer with the evidence graph, quoted notes and further reading](docs/answer.png)
+
+## Connect an agent
+
+Use a dedicated directory for notes you are willing to share. In the same terminal, create one sample note and preview a read-only MCP registration.
+
+```sh
+VAULT="$HOME/Jarvis-Sandbox"
+jarvis --vault "$VAULT" remember "Release checklist" "Restore the backup first, then count the files." --scope studio
+jarvis --vault "$VAULT" context --scope studio "Release checklist"
+jarvis --vault "$VAULT" mcp --config codex
+```
+
+The last command only prints a configuration. Choose `codex` or `claude-code` for a command to review and run, or `workbuddy` or `claude-desktop` for a JSON entry to merge into `mcpServers`. Keep any existing registration. Restart the assistant and ask in a new chat.
+
+> Use Jarvis recall_context with scope “studio” and query “Release checklist”. Which step comes first? Give the note ID. Tell me if the tool or the note is unavailable.
+
+Expect “Restore the backup first” and the ID from the terminal. Point another assistant at the same folder and compare IDs. There is no need to keep the web app running. For a terminal-capable assistant you can also give it this setup prompt.
+
+> Check my Jarvis version and MCP support. Only use ~/Jarvis-Sandbox. Generate a read-only configuration with mcp --config codex. Show me the vault and permissions before registering. Preserve existing entries. Tell me how to verify the note ID from a fresh chat.
+
+Read-only access still permits repeated reads of every eligible note in the vault. Scope filters searches. It does not limit access. Use `--access suggest` for drafts you review, or `--access capture` for direct changes from trusted clients. See the [agent guide](docs/agents.md) and [optional Skill](skills/jarvis/SKILL.md).
+
+## Try it from source
+
+Install Node.js 24, npm and [uv](https://docs.astral.sh/uv/), then run these commands in the repository.
+
+```sh
+git clone https://github.com/sunnyhuihui/jarvis.git
+cd jarvis
+npm --prefix web ci
+npm --prefix web run build
+uv sync --locked --no-editable --extra mcp --extra crypto
+source .venv/bin/activate
+jarvis demo --open
+```
+
+The demo uses 64 fictional notes and disappears when the server exits. Stop it with Ctrl+C. To keep your data, start a separate vault outside the repository.
+
+```sh
+jarvis --vault "$HOME/Jarvis" serve --open
+```
+
+Click **Jarvis** in the upper left to open the guide. Use a writable vault to register assistants and configure models. Demo and read-only sessions offer sample connection snippets.
+
+- **连接助手** connects [Codex, WorkBuddy, Claude Code or Claude Desktop](docs/agents.md) over local MCP. Review the vault, access level and user-level configuration path before confirming. Restart the assistant and ask it to call `recall_context`. The assistant uses its own model and may share returned text with its provider.
+- **每日整理** provides a [daily prompt](docs/journal.md#让助手定时总结). Schedule it in either [Codex](https://learn.chatgpt.com/docs/automations?surface=app) or [WorkBuddy](https://www.codebuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Automation-Guide). Choose the model in that local task. It summarizes eligible changes from the last 24 hours via `daily_brief`. With write access, `save_daily_summary` queues one draft per scope and Beijing calendar day. The built-in review schedule uses local rules.
+- **问答模型** configures [Q&A](docs/models.md). By default Jarvis shows source excerpts. When you choose a model, the web client can send the question and up to three relevant excerpts even if a direct match is missing. Enable **仅依据笔记回答** to require direct evidence. Inventory counts are computed locally. Choose **本地摘录** for local search. You can also use a local OpenAI-compatible service, Codex or WorkBuddy. The graph composer opens a streaming conversation with citations. Manage saved conversations in **历史会话**. Keys use macOS Keychain or server memory on Linux.
+
+## Explore your vault
+
+- Explore a global graph or one note’s neighbors. Solid edges come from wiki links. Dashed edges represent shared tags or text similarity.
+- Drop in PDF, Office, Markdown, text, source code and image files. Originals are preserved and deduplicated. Review extracted text before promoting it to a note. Images retain dimensions and bytes. OCR is not included.
+- Search with Ctrl/Cmd+K, capture with Ctrl/Cmd+J. Archive and restore notes. Writes use optimistic concurrency and save prior revisions. Ambiguous conflicts go to a review queue.
+- MCP defaults to read-only. Opt into `--access suggest` to queue review drafts, or `--access capture` for explicit saves and version-checked corrections from trusted clients.
+- [Long-term memory](docs/memory.md) resumes one project at a time. Try `jarvis --vault "$HOME/Jarvis-Sandbox" context --scope studio` or the read-only `recall_context` tool. Review deadlines, pin or pause notes and inspect recurring practices with dated evidence.
+- [Timeline](docs/timeline.md) traces decisions and corrections across versions. Linked excerpts supplement direct citations without sending extra text to a model.
+- [Daily review and personal profile](docs/journal.md) show up to five reviews a day and separate explicit statements from topic counts. Try `jarvis today` and `jarvis profile`. Backups include progress from `.jarvis/reviews.json`.
+- [Semantic retrieval](docs/semantic.md) is optional. Install the `semantic` extra, then pass `--embeddings /path/to/local-bge` to demo, serve, recall, or mcp. No model files are bundled or downloaded.
+- [Drafts and contradiction checks](docs/distill.md) quote the original text. Review the draft before saving. The local model can select sentence numbers, with offline extraction as a fallback.
+- Use `jarvis backup /path/outside/vault.zip` for an unencrypted content backup. [Storage conventions](docs/storage.md) apply. Only recognized directories are scanned.
+
+The web server listens on [127.0.0.1:7731](http://127.0.0.1:7731). Use a trusted single-user computer. The vault and default ZIP backups are plaintext. Use the optional `crypto` extra for [encrypted backups](docs/encrypted.md). The server provides no authentication or remote access control. Avoid port forwarding. Local models and MCP clients can receive sensitive data.
+
+See the [Chinese guide](README.md), [security notes](SECURITY.md), and [MIT license](LICENSE).
