@@ -1,0 +1,869 @@
+import { useEffect, useRef, useState, useMemo, useCallback, type DragEvent } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  Archive,
+  ArchiveRestore,
+  ArrowUpRight,
+  CheckCircle2,
+  CircleHelp,
+  CalendarDays,
+  History,
+  Bot,
+  Fingerprint,
+  BrainCircuit,
+  CloudUpload,
+  FileText,
+  Files,
+  FolderOpen,
+  GitCompareArrows,
+  HardDrive,
+  Inbox,
+  Menu,
+  MessagesSquare,
+  MessageCirclePlus,
+  Network,
+  PanelLeft,
+  Plus,
+  Search,
+  Settings2,
+  Sparkles,
+  Star,
+  Upload,
+  X,
+  ListFilter,
+  ChevronRight,
+  AlertTriangle,
+} from 'lucide-react'
+import Graph from './Graph'
+import {
+  active,
+  api,
+  err,
+  categories,
+  cats,
+  Dialog,
+  Dot,
+  label,
+  date,
+  type Workspace,
+  type Note,
+  type Cat,
+  type Open,
+  type Result,
+  type Issue,
+  type Full,
+} from './shared'
+import { Lookup, Editor, Reader, Compare } from './panels'
+import './style.css'
+import { Timeline } from './Timeline'
+import { Guide } from './Guide'
+import { Agents } from './Agents'
+import { Daily, Profile } from './Memory'
+import { LongTerm } from './LongTerm'
+import { ChatPage, Composer, HistoryPage } from './Chat'
+import { useChat } from './useChat'
+
+const pages = {
+  graph: ['知识图谱', Network],
+  chat: ['知识问答', MessagesSquare],
+  chats: ['历史会话', History],
+  all: ['全部笔记', Files],
+  starred: ['我的收藏', Star],
+  sources: ['资料库', FolderOpen],
+  review: ['智能整理', Sparkles],
+  agents: ['助手记录', Bot],
+  memory: ['长期记忆', BrainCircuit],
+  timeline: ['时间线', History],
+  daily: ['每日回顾', CalendarDays],
+  profile: ['个人画像', Fingerprint],
+  archive: ['已归档', Archive],
+} as const
+type Page = keyof typeof pages | Cat
+type Modal =
+  | { type: 'editor'; note?: Full; source?: Full; newFact?: boolean }
+  | { type: 'reader'; id: string }
+  | { type: 'search' }
+  | { type: 'guide'; initial?: 'intro' | 'connect' | 'daily' | 'model' }
+  | { type: 'settings' | 'help' | 'upload' }
+  | { type: 'compare'; issue: Issue }
+type FileItem = { name: string; status: string; id?: string; error?: boolean }
+
+function App() {
+  const [db, setDB] = useState<Workspace>()
+  const [center, locate] = useState<string>()
+  const [page, go] = useState<Page>(pageFromLocation)
+  const [modal, set] = useState<Modal | undefined>(guideFromLocation)
+  const chat = useChat(!!db && !db.demo && !db.readOnly, modal?.type === 'guide')
+  useEffect(() => {
+    const uid = location.hash.match(/^#chat\/([a-f0-9]{32})$/)?.[1]
+    if (uid) chat.restore(uid)
+  }, [])
+  useEffect(() => {
+    const change = () => {
+      const guide = guideFromLocation()
+      if (guide) {
+        set((current) => current || guide)
+        return
+      }
+      const next = pageFromLocation()
+      if (next === 'chat') {
+        const uid = location.hash.split('/')[1]
+        if (uid && uid !== chat.id) chat.restore(uid)
+        if (!uid && chat.id) chat.reset()
+      }
+      go(next)
+      locate(undefined)
+      toggle(false)
+      focus(false)
+    }
+    window.addEventListener('hashchange', change)
+    return () => window.removeEventListener('hashchange', change)
+  }, [chat.id])
+  function pageFromLocation(): Page {
+    const view = location.hash.slice(1)
+    if (/^chat\/[a-f0-9]{32}$/.test(view)) return 'chat'
+    return Object.hasOwn(pages, view) || Object.hasOwn(categories, view) ? (view as Page) : 'graph'
+  }
+  function guideFromLocation(): Modal | undefined {
+    const initial = location.hash === '#guide' ? 'intro' : location.hash.split('#guide/')[1]
+    if (initial === 'intro' || initial === 'connect' || initial === 'daily' || initial === 'model')
+      return { type: 'guide', initial }
+  }
+  const [error, fail] = useState('')
+  const [toast, tell] = useState('')
+  const [full, focus] = useState(false)
+  const [menu, toggle] = useState(false)
+  const [drag, highlight] = useState(false)
+  const [uploads, files] = useState<FileItem[]>([])
+  const [analyzing, analyze] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
+  const token = useRef(0)
+  const open: Open = (id) => set({ type: 'reader', id })
+  const close = () => {
+    if (guideFromLocation()) window.history.replaceState(null, '', '#' + page)
+    set(undefined)
+  }
+  const refresh = useCallback(async () => {
+    const key = ++token.current
+    try {
+      const next = await api<Workspace>('workspace')
+      if (key === token.current) {
+        setDB(next)
+        fail('')
+      }
+    } catch (e) {
+      fail(err(e))
+    }
+  }, [])
+  useEffect(() => {
+    refresh()
+  }, [refresh])
+  useEffect(() => {
+    if (!db) return
+    async function poll() {
+      if (document.hidden || !db) return
+      try {
+        const next = await api<Record<string, string>>('changes')
+        if (
+          db.watch ||
+          error ||
+          Object.keys(next).length !== db.notes.length ||
+          db.notes.some((n) => next[n.id] !== n.sha256)
+        )
+          await refresh()
+      } catch (e) {
+        fail(e instanceof TypeError ? '无法连接本机服务，正在重试' : err(e))
+      }
+    }
+    const interval = setInterval(poll, 8000)
+    window.addEventListener('focus', poll)
+    return () => {
+      clearInterval(interval)
+      window.removeEventListener('focus', poll)
+    }
+  }, [db, error, refresh])
+  useEffect(() => {
+    function handle(e: KeyboardEvent) {
+      if (e.key === 'Escape' && !modal) {
+        focus(false)
+        toggle(false)
+      }
+      if (modal) return
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        set({ type: 'search' })
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j' && !db?.readOnly) {
+        e.preventDefault()
+        set({ type: 'editor' })
+      }
+    }
+    window.addEventListener('keydown', handle)
+    return () => window.removeEventListener('keydown', handle)
+  }, [modal, db])
+  useEffect(() => {
+    if (toast) {
+      const id = setTimeout(() => tell(''), 3100)
+      return () => clearTimeout(id)
+    }
+  }, [toast])
+  const live = useMemo(() => db?.notes.filter(active) || [], [db])
+  if (!db)
+    return (
+      <div className="empty center">
+        <img width="40" alt="" src="/jarvis.svg" />
+        {error || '正在打开知识库…'}
+        {error && (
+          <button className="btn" onClick={refresh}>
+            重新连接
+          </button>
+        )}
+      </div>
+    )
+  const { notes, edges, issues, waiting, readOnly } = db
+  const readonly = readOnly || !!error
+  const count = issues.length + waiting.length + db.warnings.length
+  const current = live.find((n) => n.id === center)
+  const title = current
+    ? '局部图谱'
+    : page in pages
+      ? pages[page as keyof typeof pages][0]
+      : categories[page as Cat].label
+  const listing = notes.filter((n) => {
+    if (page === 'all') return active(n)
+    if (page === 'archive') return n.status === 'archived'
+    if (page === 'sources') return n.status === 'source'
+    if (page === 'starred') return n.starred && n.status !== 'archived'
+    return active(n) && n.category === page
+  })
+  const nav = (id: keyof typeof pages) => {
+    const [text, Icon] = pages[id]
+    return (
+      <button className={'nav ' + (page === id ? 'current' : '')} key={id} onClick={() => navigate(id)}>
+        <Icon />
+        {text}
+        {id === 'review' && !!count && <span className="badge">{count}</span>}
+      </button>
+    )
+  }
+  function navigate(id: Page) {
+    locate(undefined)
+    go(id)
+    window.history.replaceState(null, '', '#' + id + (id === 'chat' && chat.id ? '/' + chat.id : ''))
+    focus(false)
+    toggle(false)
+    close()
+  }
+  async function upload(batch: File[]) {
+    if (!batch.length || busy || readonly) return
+    toggle(false)
+    setBusy(true)
+    set({ type: 'upload' })
+    const rows = batch.map<FileItem>((f) => ({ name: f.name, status: '等待导入' }))
+    files([...rows])
+    for (const [i, f] of batch.entries()) {
+      rows[i].status = '正在提取…'
+      files([...rows])
+      try {
+        if (f.size > 20 * 1024 * 1024) throw Error('文件超过 20 MiB')
+        const { note, action } = await api<Result>('import?filename=' + encodeURIComponent(f.name), f)
+        rows[i] = {
+          name: f.name,
+          status: action === 'duplicate' ? '已存在' : action === 'repaired' ? '已补回原件' : '已导入',
+          id: note.id,
+        }
+      } catch (e) {
+        rows[i] = { name: f.name, status: err(e), error: true }
+      }
+      files([...rows])
+    }
+    await refresh()
+    setBusy(false)
+  }
+  function onDrop(e: DragEvent) {
+    e.preventDefault()
+    highlight(false)
+    if (modal && modal.type !== 'upload') return
+    upload([...e.dataTransfer.files])
+  }
+  function after(message: string, id?: string) {
+    refresh()
+    tell(message)
+    if (id) open(id)
+    else close()
+  }
+  async function checkWithModel() {
+    analyze(true)
+    try {
+      const result = await api<{ mode: string; warning: string }>('analyze', {})
+      await refresh()
+      tell(
+        result.warning || (result.mode === 'model' ? '已完成本机模型核对' : '没有需要模型核对的候选句'),
+      )
+    } catch (e) {
+      tell(err(e))
+    } finally {
+      analyze(false)
+    }
+  }
+  const startUpload = () => {
+    if (!busy) files([])
+    set({ type: 'upload' })
+  }
+  const create = () => set({ type: 'editor' })
+  const byId = new Map(notes.map((n) => [n.id, n]))
+  const settings = () => set({ type: 'guide', initial: 'model' })
+  function begin(draft = '', send = false) {
+    if (chat.busy || chat.loading) return
+    navigate('chat')
+    window.history.replaceState(null, '', '#chat')
+    if (send) chat.send(true)
+    else chat.reset(draft)
+  }
+  function resume(id: string) {
+    navigate('chat')
+    window.history.replaceState(null, '', '#chat/' + id)
+    chat.restore(id)
+  }
+  const mobileMenu = menu ? ' show-nav' : ''
+  return (
+    <div
+      className={'app' + (full ? ' focus' : '') + mobileMenu}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes('Files')) {
+          e.preventDefault()
+          if (!modal && !readonly) highlight(true)
+        }
+      }}
+      onDragLeave={(e) => {
+        if (!e.relatedTarget) highlight(false)
+      }}
+      onDrop={onDrop}
+    >
+      {menu && <button className="scrim" aria-label="关闭侧边栏" onClick={() => toggle(false)} />}
+      <aside>
+        <div className="brand">
+          <button
+            className="brand-guide"
+            title="使用指南与连接设置"
+            aria-label="关于 Jarvis 与连接设置"
+            onClick={() => {
+              toggle(false)
+              set({ type: 'guide' })
+            }}
+          >
+            <img alt="" src="/jarvis.svg" />
+            Jarvis
+          </button>
+          <button
+            title="收起侧边栏"
+            className="icon push"
+            onClick={() => {
+              if (menu) toggle(false)
+              else focus(true)
+            }}
+          >
+            <PanelLeft />
+          </button>
+        </div>
+        <button className="quick-search" onClick={() => set({ type: 'search' })}>
+          <Search />
+          搜索知识库<kbd>⌘ K</kbd>
+        </button>
+        <nav>
+          <h3>工作空间</h3>
+          {(
+            [
+              'graph',
+              'chat',
+              'all',
+              'starred',
+              'sources',
+              'memory',
+              'agents',
+              'review',
+              'daily',
+              'timeline',
+              'profile',
+            ] as const
+          ).map(nav)}
+          <h3>知识分类</h3>
+          {cats.map((c) => (
+            <button
+              key={c}
+              className={'nav ' + (page === c ? 'current' : '')}
+              onClick={() => navigate(c)}
+            >
+              {c === 'inbox' ? <Inbox /> : <Dot id={c} />}
+              {categories[c].label}
+              <span className="qty">{live.filter((n) => n.category === c).length}</span>
+            </button>
+          ))}
+          <hr />
+          {nav('archive')}
+        </nav>
+        {!readOnly && (
+          <button className="drop-card" onClick={startUpload}>
+            <CloudUpload size={23} />
+            <strong>拖放文件到这里</strong>
+            <span>或点击导入资料</span>
+          </button>
+        )}
+        <div className="workspace">
+          <HardDrive size={17} />
+          <div>
+            <strong>{db.demo ? '临时演示库' : db.vault}</strong>
+            <small>
+              <i className={error ? 'offline' : ''} />
+              {error ? '已断开' : readOnly ? '本地只读' : db.demo ? '退出后清空' : '本地存储'}
+            </small>
+          </div>
+          <button title="知识库设置" className="icon push" onClick={() => set({ type: 'settings' })}>
+            <Settings2 />
+          </button>
+        </div>
+      </aside>
+      <main>
+        <header className="top">
+          <button className="icon mobile" aria-label="菜单" onClick={() => toggle(true)}>
+            <Menu />
+          </button>
+          {full && (
+            <button title="展开侧边栏" className="icon" onClick={() => focus(false)}>
+              <PanelLeft />
+            </button>
+          )}
+          <h1>{title}</h1>
+          <span className="stats">
+            {current ? (
+              current.title
+            ) : page === 'graph' ? (
+              <>
+                {live.length} 个节点 <b>·</b> {edges.length} 条关系
+              </>
+            ) : page === 'chat' ? (
+              <span className="thread-name">{chat.title}</span>
+            ) : page === 'chats' ? (
+              '保存在本机'
+            ) : page === 'review' ? (
+              count + ' 项待处理'
+            ) : page === 'memory' ? (
+              '按范围召回已确认的知识'
+            ) : page === 'agents' ? (
+              notes.filter((n) => n.agent && n.status === 'needs-review').length + ' 条待确认'
+            ) : page === 'timeline' ? (
+              '记录与决策'
+            ) : page === 'daily' ? (
+              '北京时间'
+            ) : page === 'profile' ? (
+              '来自你的个人陈述'
+            ) : (
+              listing.length + ' 条'
+            )}
+          </span>
+          <div className="push actions">
+            <button className="icon mobile" aria-label="搜索" onClick={() => set({ type: 'search' })}>
+              <Search />
+            </button>
+            {page === 'chat' || page === 'chats' ? (
+              <>
+                {page === 'chat' && chat.persistent && (
+                  <button className="btn" aria-label="历史会话" onClick={() => navigate('chats')}>
+                    <History />
+                    <span>历史会话</span>
+                  </button>
+                )}
+                <button
+                  className="btn primary"
+                  aria-label="新会话"
+                  disabled={chat.busy || chat.loading}
+                  onClick={() => begin()}
+                >
+                  <MessageCirclePlus />
+                  <span>新会话</span>
+                </button>
+              </>
+            ) : !readOnly ? (
+              <>
+                <button className="btn" aria-label="导入文件" disabled={!!error} onClick={startUpload}>
+                  <Upload />
+                  <span>导入</span>
+                </button>
+                <button
+                  className="btn primary"
+                  aria-label="新建笔记"
+                  disabled={!!error}
+                  onClick={create}
+                >
+                  <Plus />
+                  <span>新建笔记</span>
+                </button>
+              </>
+            ) : (
+              <span className="pill">只读模式</span>
+            )}
+          </div>
+        </header>
+        {error && (
+          <div className="warn">
+            {error} <button onClick={refresh}>重试</button>
+          </div>
+        )}
+        <div className="body">
+          {page === 'graph' ? (
+            live.length ? (
+              <Graph
+                key={current?.id || 'global'}
+                center={current?.id}
+                reset={() => locate(undefined)}
+                notes={live}
+                edges={edges}
+                open={open}
+                full={full}
+                expand={() => focus(!full)}
+              />
+            ) : (
+              <div className="empty center first">
+                <img width="55" src="/jarvis.svg" alt="" />
+                <h2>欢迎使用 Jarvis</h2>
+                <p>
+                  {readOnly
+                    ? '当前知识库没有有效笔记。'
+                    : count
+                      ? '还有资料待提炼或笔记待确认。'
+                      : '记下第一条想法，或拖入一份资料，开始建立你的知识图谱。'}
+                </p>
+                {!readonly && (
+                  <div className="actions">
+                    <button className="btn" onClick={startUpload}>
+                      导入资料
+                    </button>
+                    <button className="btn primary" onClick={count ? () => navigate('review') : create}>
+                      {count ? '查看智能整理' : '新建笔记'}
+                    </button>
+                  </div>
+                )}
+                {!error && (
+                  <button className="textbtn" onClick={() => set({ type: 'guide', initial: 'connect' })}>
+                    <Bot size={16} />
+                    {db.connectionsEnabled ? '连接助手' : '查看助手接入说明'}
+                  </button>
+                )}
+              </div>
+            )
+          ) : page === 'chat' ? (
+            <ChatPage
+              db={db}
+              chat={chat}
+              open={open}
+              settings={settings}
+              compare={(issue) => set({ type: 'compare', issue })}
+            />
+          ) : page === 'chats' ? (
+            <HistoryPage chat={chat} resume={resume} />
+          ) : page === 'timeline' ? (
+            <Timeline db={db} open={open} />
+          ) : page === 'memory' ? (
+            <LongTerm db={db} open={open} refresh={refresh} />
+          ) : page === 'agents' ? (
+            <Agents db={db} open={open} />
+          ) : page === 'daily' ? (
+            <Daily
+              db={db}
+              open={open}
+              tell={tell}
+              setup={() => set({ type: 'guide', initial: 'daily' })}
+            />
+          ) : page === 'profile' ? (
+            <Profile db={db} open={open} create={() => set({ type: 'editor', newFact: true })} />
+          ) : page === 'review' ? (
+            <div className="scroll">
+              <div className="sheet">
+                {db.model && (
+                  <div className="model-review">
+                    <span>将最多 8 对候选原句交给本机模型核对，结果仅供参考。</span>
+                    <button className="btn" onClick={checkWithModel} disabled={analyzing}>
+                      <Sparkles />
+                      {analyzing ? '核对中…' : '检查潜在冲突'}
+                    </button>
+                  </div>
+                )}
+                {!count && (
+                  <div className="empty">
+                    <CheckCircle2 />
+                    所有内容已核对
+                  </div>
+                )}
+                {db.warnings.map((w) => (
+                  <div className="warn" key={w}>
+                    {w}
+                  </div>
+                ))}
+                {!!issues.length && (
+                  <>
+                    <h2>需要核对的笔记</h2>
+                    <p>打开两条笔记比较来源与时间，选择保留哪一条。被替代的笔记可以在归档中找回。</p>
+                    {issues.map((p) => (
+                      <button
+                        key={p.left + p.right}
+                        className="pair"
+                        onClick={() => set({ type: 'compare', issue: p })}
+                      >
+                        <GitCompareArrows />
+                        <div>
+                          <strong>
+                            {byId.get(p.left)?.title} · {byId.get(p.right)?.title}
+                          </strong>
+                          <small>{p.reason}</small>
+                        </div>
+                        <ChevronRight className="push" />
+                      </button>
+                    ))}
+                  </>
+                )}
+                {!!waiting.length && (
+                  <>
+                    <h2>待核实与提炼</h2>
+                    <p>核对正文后，确认笔记或从资料中提炼知识。原件将始终保留。</p>
+                    <Rows notes={waiting.map((id) => byId.get(id)!)} open={open} />
+                  </>
+                )}
+              </div>
+            </div>
+          ) : (
+            <Library key={page} notes={listing} open={open} archive={page === 'archive'} />
+          )}
+          {page === 'graph' && !!live.length && (
+            <Composer
+              graph
+              chat={chat}
+              settings={settings}
+              submit={() => begin('', true)}
+              history={chat.persistent ? () => navigate('chats') : undefined}
+            />
+          )}
+          {page === 'graph' && (
+            <button title="使用帮助" className="icon help" onClick={() => set({ type: 'help' })}>
+              <CircleHelp />
+            </button>
+          )}
+        </div>
+      </main>
+      {drag && (
+        <div className="drag">
+          <CloudUpload size={38} />
+          松开即可导入资料
+        </div>
+      )}
+      <input
+        hidden
+        ref={input}
+        type="file"
+        accept={db.extensions.join(',')}
+        multiple
+        onChange={(e) => {
+          upload(Array.from(e.target.files || []))
+          e.target.value = ''
+        }}
+      />
+      {modal?.type === 'upload' && (
+        <Dialog title="导入资料" close={close}>
+          <button className="drop-target" onClick={() => input.current?.click()} disabled={busy}>
+            <CloudUpload size={32} />
+            <strong>{busy ? '正在本地处理…' : '拖放文件，或点击选择'}</strong>
+            <small>PDF、Office、Markdown、代码、图片等 · 每个文件不超过 20 MiB</small>
+          </button>
+          <p>本地保存原件、提取正文和摘要。同一文件自动去重。核对后可提炼为正式笔记。</p>
+          <div className="imports">
+            {uploads.map((u, i) => (
+              <button key={i} disabled={!u.id} onClick={() => open(u.id!)}>
+                {u.error ? <AlertTriangle /> : u.id ? <CheckCircle2 /> : <FileText />}
+                <span>{u.name}</span>
+                <small className={u.error ? 'bad' : ''}>{u.status}</small>
+                {u.id && <ArrowUpRight />}
+              </button>
+            ))}
+          </div>
+          {!!uploads.length && !busy && (
+            <footer>
+              <button className="btn" onClick={() => navigate('sources')}>
+                打开资料库
+              </button>
+            </footer>
+          )}
+        </Dialog>
+      )}
+      {modal?.type === 'reader' && (
+        <Reader
+          graph={(id) => {
+            navigate('graph')
+            locate(id)
+          }}
+          key={modal.id}
+          id={modal.id}
+          db={db}
+          close={close}
+          open={open}
+          after={after}
+          edit={(note) => set({ type: 'editor', note })}
+          derive={(source) => set({ type: 'editor', source })}
+        />
+      )}
+      {modal?.type === 'editor' && (
+        <Editor
+          notes={notes}
+          note={modal.note}
+          source={modal.source}
+          newFact={modal.newFact}
+          close={close}
+          after={after}
+          category={page in categories ? (page as Cat) : undefined}
+        />
+      )}
+      {modal?.type === 'search' && <Lookup db={db} ask={(q) => begin(q)} open={open} close={close} />}
+      {modal?.type === 'compare' && (
+        <Compare db={db} issue={modal.issue} after={after} close={close} open={open} />
+      )}
+      {modal?.type === 'guide' && <Guide db={db} initial={modal.initial} close={close} />}
+      {modal?.type === 'settings' && (
+        <Dialog title="知识库设置" close={close}>
+          <h3>存储位置</h3>
+          <p>
+            {db.demo
+              ? '演示库使用虚构数据，服务退出后清空。'
+              : db.vault + ' · ' + (readOnly ? '只读' : '本地读写') + ' · Markdown'}
+          </p>
+          <h3>本地搜索</h3>
+          <p>
+            {db.semantic
+              ? '已启用语义检索。向量只缓存在本机内存中，#标签仍按原词筛选。'
+              : db.semanticWarning ||
+                '当前使用关键词。安装 semantic 扩展后可用 --embeddings 指定本机中文模型目录。'}
+          </p>
+          <h3>助手与模型</h3>
+          <div className="settings-links">
+            <button className="btn" onClick={() => set({ type: 'guide', initial: 'connect' })}>
+              连接助手
+            </button>
+            <button className="btn" onClick={() => set({ type: 'guide', initial: 'model' })}>
+              问答模型
+            </button>
+            <button className="btn" onClick={() => set({ type: 'guide', initial: 'daily' })}>
+              每日整理
+            </button>
+          </div>
+          <p>
+            定时总结使用助手端选择的模型。
+            {db.model
+              ? '资料提炼和手动冲突检查使用本机模型 ' + db.model + '。'
+              : '提炼和冲突检查使用本地规则，可通过 --model 指定本机模型。'}
+          </p>
+          <h3>自动整理</h3>
+          <p>自动分类、重复检查与关系识别已启用。每 8 秒检查外部修改。分类可在编辑时手动调整。</p>
+          {db.watch && (
+            <>
+              <h3>自动收件 · {db.watch.folder}</h3>
+              <p>
+                本次运行已导入 {db.watch.imported} 份，跳过重复 {db.watch.duplicates} 份。
+              </p>
+              {db.watch.errors.map((w) => (
+                <div key={w} className="warn">
+                  {w}
+                </div>
+              ))}
+            </>
+          )}
+          <footer>
+            <small>Jarvis v{db.version}</small>
+            <button
+              className="btn"
+              onClick={() => {
+                refresh()
+                close()
+              }}
+            >
+              重新扫描
+            </button>
+          </footer>
+        </Dialog>
+      )}
+      {modal?.type === 'help' && (
+        <Dialog title="使用图谱" close={close}>
+          <p>
+            拖动画布平移，滚轮缩放。悬停查看邻居，点击节点打开笔记。节点颜色代表分类，带图标的是分类中关系较多的笔记。
+          </p>
+          <p>实线表示正文链接，虚线表示共同标签或相似内容。在左上角筛选分类、关系和标签显示。</p>
+          <p>
+            ⌘ / Ctrl + K　搜索知识库
+            <br />⌘ / Ctrl + J　新建笔记
+            <br />
+            Esc　关闭窗口或退出专注模式
+          </p>
+        </Dialog>
+      )}
+      {toast && !modal && (
+        <div className="toast" role="status">
+          {toast}
+          <button onClick={() => tell('')}>
+            <X size={14} />
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Library({ notes, open, archive }: { notes: Note[]; open: Open; archive: boolean }) {
+  const [q, type] = useState(''),
+    [sort, order] = useState('modified')
+  const rows = notes.filter((n) =>
+    [n.title, ...n.tags, n.excerpt].join(' ').toLowerCase().includes(q.trim().toLowerCase()),
+  )
+  if (sort === 'name') rows.sort((a, b) => a.title.localeCompare(b.title, 'zh'))
+  return (
+    <div className="scroll">
+      <div className="sheet">
+        <div className="list-tools">
+          <label>
+            <ListFilter />
+            <input value={q} onChange={(e) => type(e.target.value)} placeholder="筛选标题、标签或摘要" />
+          </label>
+          <select aria-label="排序" value={sort} onChange={(e) => order(e.target.value)}>
+            <option value="modified">最近更新</option>
+            <option value="name">标题排序</option>
+          </select>
+        </div>
+        {archive && <p>已归档的笔记不会进入图谱和问答，打开笔记即可恢复。</p>}
+        {rows.length ? (
+          <Rows notes={rows} open={open} />
+        ) : (
+          <div className="empty">{archive ? <ArchiveRestore /> : <Inbox />}暂无匹配内容</div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+export function Rows({ notes, open }: { notes: Note[]; open: Open }) {
+  return (
+    <div className="rows">
+      {notes.map((n) => (
+        <button className="row" key={n.id} onClick={() => open(n.id)}>
+          <Dot id={n.category} />
+          <div>
+            <strong>
+              {n.title} {n.starred && <Star size={13} fill="#eeaf31" stroke="none" />}
+            </strong>
+            <small>{n.summary || n.excerpt}</small>
+          </div>
+          <span>{label(n)}</span>
+          <time>{date(n.modified).slice(0, 10)}</time>
+          <ChevronRight size={16} />
+        </button>
+      ))}
+    </div>
+  )
+}
+
+createRoot(document.getElementById('root')!).render(<App />)

@@ -1,0 +1,170 @@
+import { BookOpen, BriefcaseBusiness, CodeXml, Inbox, Leaf, X } from 'lucide-react'
+import { useEffect, useRef, type ReactNode } from 'react'
+
+export const categories = {
+  work: { label: '工作项目', icon: BriefcaseBusiness, color: '#4884ed' },
+  code: { label: '编程开发', icon: CodeXml, color: '#8f70df' },
+  learn: { label: '学习研究', icon: BookOpen, color: '#f18b3e' },
+  life: { label: '个人日常', icon: Leaf, color: '#2eaf8c' },
+  inbox: { label: '收集箱', icon: Inbox, color: '#db6e8c' },
+}
+export type Cat = keyof typeof categories
+export const cats = Object.keys(categories) as Cat[]
+export type Note = {
+  id: string
+  title: string
+  type: string
+  status: string
+  sha256: string
+  modified: string
+  created: string
+  path: string
+  scope: string
+  tags: string[]
+  category: Cat
+  starred: boolean
+  automatic: boolean
+  aliases: string[]
+  permalink: string
+  excerpt: string
+  last_editor?: string
+  agent?: string
+  capture_mode?: 'explicit' | 'suggested'
+  reviewed_at?: string
+  attachment: boolean
+  filename?: string
+  evidence: string
+  summary?: string
+  source_ref?: string
+  fact_key?: string
+  as_of?: string
+}
+export type Full = Note & {
+  body: string
+  sources: string[]
+  recorded_at?: string
+  original_status?: string
+  aliases: string[]
+}
+export type Edge = {
+  source: string
+  target: string
+  kind: 'link' | 'similar' | 'tag'
+  weight: number
+  label: string
+}
+export type Issue = {
+  left: string
+  right: string
+  kind: 'similar' | 'conflict' | 'duplicate'
+  reason: string
+  left_quote?: string
+  right_quote?: string
+}
+export type Workspace = {
+  notes: Note[]
+  edges: Edge[]
+  issues: Issue[]
+  waiting: string[]
+  warnings: string[]
+  readOnly: boolean
+  model: string | null
+  semantic: boolean
+  semanticWarning: string
+  version: string
+  vault: string
+  demo: boolean
+  connectionsEnabled: boolean
+  extensions: string[]
+  watch: null | { folder: string; imported: number; duplicates: number; errors: string[] }
+}
+export type Result = {
+  note: Full
+  action: 'created' | 'duplicate' | 'imported' | 'corrected' | 'repaired'
+}
+export type Open = (id: string) => void
+export const active = (n: Note) => n.status === 'active' && n.type !== 'source'
+export const date = (s: string) => s?.replace('T', ' ').slice(0, 16)
+export function label(n: Note) {
+  return n.status === 'archived'
+    ? '已归档'
+    : n.type === 'source'
+      ? '来源资料'
+      : n.status === 'needs-review'
+        ? '待核实'
+        : n.fact_key
+          ? '个人事实'
+          : categories[n.category].label
+}
+export function err(e: unknown) {
+  return e instanceof Error ? e.message : '操作失败，请重试'
+}
+export async function request(url: string, body?: unknown, method = 'POST', signal?: AbortSignal) {
+  const binary = body instanceof Blob
+  const response = await fetch('/api/' + url, {
+    method: body === undefined ? 'GET' : method,
+    signal,
+    headers: {
+      'X-Jarvis': '1',
+      ...(!binary && body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+    },
+    body: binary ? body : JSON.stringify(body),
+  })
+  if (!response.ok) {
+    const message = await response.json().catch(() => null)
+    throw new Error(message?.detail || '操作失败，请检查本机服务')
+  }
+  return response
+}
+export async function api<T>(url: string, body?: unknown, method?: string): Promise<T> {
+  return (await request(url, body, method)).json()
+}
+export function Dialog({
+  title,
+  children,
+  close,
+  classes = '',
+}: {
+  title: string
+  children: ReactNode
+  close: () => void
+  classes?: string
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const el = ref.current!
+    el.showModal()
+    el.querySelector<HTMLElement>('[data-focus]')?.focus()
+    return () => el.close()
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      className={classes}
+      onCancel={(e) => {
+        e.preventDefault()
+        close()
+      }}
+      aria-label={title}
+      onClick={(e) => {
+        if (e.target === ref.current && !classes.includes('editor')) close()
+      }}
+    >
+      <section>
+        <header>
+          <h2>{title}</h2>
+          <button aria-label="关闭" className="icon" onClick={close}>
+            <X />
+          </button>
+        </header>
+        {children}
+      </section>
+    </dialog>
+  )
+}
+export function Dot({ id }: { id: Cat }) {
+  return <i className="dot" style={{ background: categories[id].color }} />
+}
+
+export const agentName = (id?: string) =>
+  id === 'codex' ? 'Codex' : id === 'workbuddy' ? 'WorkBuddy' : id === 'claude' ? 'Claude' : '其他助手'

@@ -1,0 +1,146 @@
+.ms-form fieldset {
+  margin: 0;
+  min-width: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  padding: 12px 0 15px;
+}
+.ms-form h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.ms-form h3 svg {
+  color: #c05025;
+}
+.ms-fields {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 12px;
+  margin: 6px 0;
+  font-size: 13px;
+  color: #51565b;
+}
+.ms-fields label {
+  min-width: 0;
+}
+.ms-fields input,
+.ms-fields select {
+  width: 100%;
+  height: 38px;
+  margin-top: 4px;
+  padding: 0 10px;
+  border: 1px solid #dedfdf;
+  border-radius: 9px;
+  font-size: 13px;
+  color: #272929;
+}
+.ms-fields :disabled {
+  background: var(--paper);
+}
+.ms-local {
+  grid-template-columns: 1fr min(30%, 140px);
+}
+.ms-storage {
+  min-height: 24px;
+}
+.ms-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 9px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  font-size: 13px;
+  color: #54595e;
+  background: var(--paper);
+}
+.ms-consent:has(:checked) {
+  color: #683e23;
+  background: #fff4ea;
+}
+.ms-consent input {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin: 2px 0;
+  accent-color: var(--accent);
+}
+.ms-actions {
+  position: sticky;
+  bottom: -26px;
+  margin: 0 calc(-1 * var(--gd-pad)) -26px;
+  padding: 14px var(--gd-pad) 18px;
+  background: white;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.ms-actions > div {
+  flex: 1 1 120px;
+}
+@media (max-width: 520px) {
+  .ms-fields:not(.ms-local) {
+    grid-template-columns: 1fr;
+  }
+  .ms-actions {
+    padding-block: 10px;
+  }
+}
+.ms-clients {
+  border-top: 1px solid var(--line);
+  padding: 15px 0;
+}
+.ms-client {
+  padding: 11px 0;
+}
+.ms-client + .ms-client {
+  border-top: 1px solid var(--line);
+}
+.ms-client strong:first-child {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  margin-right: auto;
+}
+.ms-client small {
+  overflow-wrap: anywhere;
+}
+.ms-client .ms-login-help {
+  font-size: 12px;
+  margin-block: 6px 0;
+}
+.ms-client .gd-hint .btn {
+  display: inline-flex;
+  align-items: center;
+  margin-block: 4px;
+  background: white;
+  text-decoration: none;
+  border: 1px solid #c7daf4;
+  border-radius: 8px;
+  font-weight: 550;
+}
+.ms-client select {
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.ms-client a {
+  color: #2261ad;
+}
+.ms-client details {
+  font-size: 12px;
+  margin-top: 5px;
+}
+.ms-client code {
+  user-select: all;
+  font-size: 16px;
+}
+.ms-client .gd-line {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ms-client .btn {
+  height: 32px;
+  padding-inline: 10px;
+}

@@ -1,0 +1,253 @@
+.timeline {
+  max-width: 1060px;
+  padding: 32px clamp(20px, 4vw, 64px) 72px;
+  margin: auto;
+  --muted: #70757a;
+  overflow-wrap: anywhere;
+}
+.timeline > header,
+.tl-filters,
+.tl-filters label,
+.tl-name,
+.tl-meta,
+.tl-controls,
+.tl-controls summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.timeline > header {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.tl-filters {
+  margin: 18px 0 32px;
+}
+.tl-filters label {
+  border: 1px solid #e1e2e1;
+  border-radius: 9px;
+  padding: 8px 11px;
+  color: var(--muted);
+  flex: 1;
+  min-width: 0;
+}
+.tl-filters label:focus-within {
+  border-color: var(--accent);
+}
+.tl-filters input {
+  width: 100%;
+  font-size: 13px;
+  min-width: 0;
+  color: #292c2f;
+  outline: 0;
+}
+.tl-filters select {
+  max-width: 26%;
+}
+.tl-tracking {
+  background: #fff2eb;
+  padding: 6px 12px;
+  border-radius: 8px;
+  color: #a9431e;
+  font-size: 13px;
+  margin-bottom: 18px;
+}
+.timeline section {
+  margin: 14px 0 26px;
+}
+.timeline h2 {
+  font-size: 15px;
+  margin-bottom: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.timeline ol {
+  padding: 0;
+  margin: 0;
+}
+.timeline li {
+  display: grid;
+  grid-template-columns: 45px 28px minmax(0, 1fr);
+  gap: 14px;
+  position: relative;
+  padding-bottom: 26px;
+}
+.timeline li:last-child {
+  padding-bottom: 0;
+}
+.timeline li:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  width: 1px;
+  background: var(--line);
+  top: 32px;
+  left: 73px;
+  bottom: 4px;
+}
+.timeline time {
+  line-height: 28px;
+  font-size: 13px;
+}
+.tl-icon {
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  color: #7254b1;
+  background: #f2effb;
+  display: grid;
+  place-items: center;
+}
+.tl-created,
+.tl-confirmed {
+  color: #c44c21;
+  background: #fff0e7;
+}
+.tl-archived,
+.tl-metadata {
+  color: #676d71;
+  background: #f2f2f0;
+}
+.tl-restored {
+  color: #278868;
+  background: #ecf8f2;
+}
+.tl-name {
+  min-height: 28px;
+}
+.tl-name button {
+  font-size: 15px;
+  font-weight: 570;
+  text-align: left;
+  gap: 6px;
+  min-width: 0;
+}
+.tl-name button svg {
+  color: var(--muted);
+}
+.tl-name span {
+  white-space: nowrap;
+  background: #edf3ff;
+  color: #356dbe;
+  font-size: 12px;
+  border-radius: 5px;
+  padding: 2px 7px;
+}
+.tl-meta {
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 4px;
+}
+.tl-meta strong {
+  color: #555b61;
+}
+.tl-record > p,
+.tl-compare p {
+  color: #53585d;
+  font-size: 13.5px;
+  line-height: 1.8;
+  margin: 7px 0;
+}
+.tl-record > p {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tl-controls {
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  color: #666a70;
+  font-size: 12px;
+  margin-top: 8px;
+}
+.tl-controls summary {
+  list-style: none;
+  gap: 4px;
+  width: fit-content;
+}
+.tl-controls summary::-webkit-details-marker {
+  display: none;
+}
+.tl-controls details[open] {
+  width: 100%;
+}
+.tl-controls details[open] summary svg {
+  transform: rotate(180deg);
+}
+.tl-controls summary:hover,
+.tl-name button:hover,
+.tl-controls button:hover {
+  color: var(--accent);
+}
+.tl-compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(245px, 100%), 1fr));
+  gap: 12px;
+  margin: 10px 0;
+}
+.tl-compare > div {
+  background: var(--paper);
+  padding: 14px 16px;
+  border-radius: 10px;
+}
+.tl-compare > div + div {
+  background: #fff6ef;
+}
+.tl-compare small,
+.tl-compare strong {
+  display: block;
+}
+.tl-compare strong {
+  font-size: 14px;
+  color: #2d2f31;
+  margin-top: 5px;
+}
+.tl-compare p {
+  white-space: pre-wrap;
+}
+@media (max-width: 640px) {
+  .timeline {
+    padding: 20px 16px 55px;
+  }
+  .timeline .switch button {
+    padding: 6px 10px;
+  }
+  .tl-filters {
+    flex-wrap: wrap;
+    margin: 14px 0 22px;
+  }
+  .tl-filters label {
+    flex-basis: 100%;
+  }
+  .tl-filters select {
+    flex: 1;
+    max-width: calc(50% - 5px);
+  }
+  .timeline li {
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 6px 12px;
+  }
+  .tl-record {
+    grid-column: 2;
+    grid-row: 1/3;
+  }
+  .timeline time {
+    grid-column: 1;
+    grid-row: 2;
+    text-align: center;
+    font-size: 11px;
+    line-height: 1.6;
+  }
+  .timeline li:not(:last-child)::before {
+    left: 14px;
+    top: 57px;
+  }
+  .timeline li {
+    grid-template-rows: 28px auto;
+  }
+  .tl-controls {
+    font-size: 13px;
+  }
+}

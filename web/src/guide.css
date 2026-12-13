@@ -1,0 +1,301 @@
+dialog.guide {
+  --gd-pad: clamp(16px, 4vw, 30px);
+  width: min(760px, 95vw);
+  overflow: hidden;
+}
+.guide > section {
+  display: flex;
+  flex-direction: column;
+  max-height: 90dvh;
+  padding: 0;
+}
+.guide > section > header {
+  padding: 16px var(--gd-pad) 12px;
+  margin: 0;
+  flex: none;
+}
+.guide > section > header h2 {
+  background: url('/jarvis.svg') left center / 32px no-repeat;
+  padding-left: 40px;
+  font-size: 23px;
+  letter-spacing: -0.7px;
+  font-weight: 675;
+}
+.gd-tabs {
+  display: flex;
+  flex: none;
+  gap: clamp(8px, 3vw, 26px);
+  border-bottom: 1px solid var(--line);
+  padding: 0 var(--gd-pad);
+}
+.gd-tabs button {
+  min-width: 0;
+  padding: 10px 0 11px;
+  border-bottom: 2px solid transparent;
+  color: #63676c;
+}
+.gd-tabs button[aria-pressed='true'] {
+  color: #cf4c1d;
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.gd-tabs button:hover {
+  color: #cc491e;
+}
+.gd-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 22px var(--gd-pad) 26px;
+}
+.gd-panel {
+  overflow-wrap: anywhere;
+  --muted: #6c7279;
+}
+.gd-panel p {
+  color: #5e6369;
+  line-height: 1.7;
+  margin: 5px 0 14px;
+}
+.gd-intro {
+  padding: 21px 24px;
+  border-radius: 14px;
+  margin-bottom: 20px;
+  background:
+    radial-gradient(circle at 95% 5%, #ffb4622e, transparent 48%),
+    linear-gradient(120deg, #fff5eb, #fff1e9);
+  position: relative;
+  z-index: 0;
+  overflow: hidden;
+}
+.gd-intro::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: -26px;
+  right: -40px;
+  width: 240px;
+  height: 240px;
+  transform: rotate(13deg);
+  background: url('/jarvis.svg') center / contain no-repeat;
+  opacity: 0.13;
+}
+.gd-intro small {
+  color: #a9461f;
+  font-weight: 550;
+}
+.gd-intro h2 {
+  font-size: clamp(18px, 3vw, 21px);
+  margin-top: 4px;
+}
+.gd-intro p {
+  max-width: 415px;
+}
+.gd-steps {
+  margin: 8px 0 18px;
+  padding-left: 20px;
+  font-size: 13px;
+  color: #60646a;
+}
+.gd-steps li {
+  padding: 5px;
+}
+.gd-steps li::marker {
+  color: #b75023;
+}
+.gd-steps strong {
+  color: #2c2e30;
+  margin-right: 10px;
+}
+.gd-shortcuts,
+.gd-routes,
+.gd-clients {
+  display: grid;
+  gap: 10px;
+}
+.gd-shortcuts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.gd-shortcuts a,
+.gd-clients button {
+  color: inherit;
+  text-decoration: none;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  padding: 13px;
+  font-size: 13px;
+}
+.gd-shortcuts a {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 5px 8px;
+}
+.gd-shortcuts a:hover,
+.gd-clients button:hover {
+  background: var(--paper);
+}
+.gd-shortcuts svg:first-child {
+  color: var(--accent);
+}
+.gd-shortcuts span,
+.gd-shortcuts svg:last-of-type {
+  color: var(--muted);
+  font-size: 12px;
+}
+.gd-shortcuts span {
+  grid-column: 1/-1;
+}
+.gd-line,
+.gd-permission label,
+.gd-clients small {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gd-line {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.gd-copy {
+  margin-top: 10px;
+  background: var(--paper);
+  border-radius: 10px;
+  font-size: 13px;
+  padding: 6px 12px 10px;
+}
+.gd-copy textarea {
+  width: 100%;
+  resize: vertical;
+  display: block;
+  min-height: 44px;
+  margin-top: 3px;
+  font:
+    12.5px/1.65 ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    monospace;
+  color: #51565b;
+  overflow-wrap: anywhere;
+}
+.gd-copy .textbtn {
+  gap: 5px;
+}
+.gd-clients {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 16px 0;
+}
+.gd-clients button {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  text-align: left;
+}
+.gd-clients small {
+  gap: 4px;
+}
+.gd-clients button[aria-pressed='true'] {
+  background: #fff6f1;
+  color: #b1411e;
+  border-color: #ec8f6a;
+}
+.gd-permission {
+  margin-top: 12px;
+  font-size: 13px;
+}
+.gd-hint,
+.gd-confirm {
+  padding: 12px 15px;
+  font-size: 13px;
+  color: #5b5d64;
+  border-radius: 10px;
+  line-height: 1.7;
+  margin-top: 10px;
+  background: var(--paper);
+}
+.gd-hint.gd-ok {
+  background: #edf8f3;
+}
+.gd-ok {
+  color: #19705b;
+}
+.gd-confirm {
+  background: #fff6ee;
+  color: #58311d;
+}
+.gd-confirm dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 14px;
+}
+.gd-confirm dd {
+  margin: 0;
+}
+.gd-confirm .gd-line {
+  justify-content: flex-end;
+}
+.gd-manual {
+  margin: 15px 0;
+  padding: 13px 0;
+  border-block: 1px solid var(--line);
+  font-size: 13px;
+}
+.gd-manual summary {
+  font-weight: 550;
+}
+.gd-manual code {
+  font-size: 12px;
+}
+.gd-routes {
+  margin: 6px 0 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.gd-routes > div {
+  border-left: 2px solid #f0a37d;
+  padding: 0 13px;
+}
+.gd-routes p {
+  margin-bottom: 0;
+}
+@media (max-width: 600px) {
+  .gd-tabs {
+    justify-content: space-between;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .gd-tabs button svg {
+    display: none;
+  }
+  .gd-body {
+    padding-top: 16px;
+  }
+  .gd-intro {
+    padding: 16px;
+  }
+  .gd-intro::before {
+    width: 160px;
+    height: 160px;
+    opacity: 0.06;
+  }
+  .gd-shortcuts,
+  .gd-routes {
+    grid-template-columns: 1fr;
+  }
+  .gd-shortcuts a {
+    padding: 11px;
+    grid-template-columns: auto auto 1fr auto;
+  }
+  .gd-shortcuts span {
+    grid-area: 1/3;
+    text-align: right;
+  }
+  .gd-clients {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gd-clients button {
+    padding: 9px 12px;
+  }
+  .gd-permission .btn {
+    width: 100%;
+  }
+}
