@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 284" width="1200" height="284" role="img" aria-labelledby="title desc">
+  <title id="title">Jarvis</title>
+  <desc id="desc">Local Markdown notes, connected across projects and AI assistants.</desc>
+  <defs>
+    <linearGradient id="paper" x2="1" y2="0.3">
+      <stop stop-color="#fff8f0"/><stop offset=".59" stop-color="#ffede1"/><stop offset="1" stop-color="#f5efff"/>
+    </linearGradient>
+    <pattern id="dots" width="21" height="21" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r="1.1" fill="#7b6354" opacity=".17"/>
+    </pattern>
+    <path id="petal" fill="#ed5d2c" d="M-8-40Q0-43 8-40L4-12 0-3-4-12Z"/>
+    <g id="sun">
+      <use href="#petal"/><use href="#petal" transform="rotate(30)"/><use href="#petal" transform="rotate(60)"/>
+      <use href="#petal" transform="rotate(90)"/><use href="#petal" transform="rotate(120)"/><use href="#petal" transform="rotate(150)"/>
+      <use href="#petal" transform="rotate(180)"/><use href="#petal" transform="rotate(210)"/><use href="#petal" transform="rotate(240)"/>
+      <use href="#petal" transform="rotate(270)"/><use href="#petal" transform="rotate(300)"/><use href="#petal" transform="rotate(330)"/>
+    </g>
+  </defs>
+  <rect width="1200" height="284" rx="22" fill="url(#paper)"/>
+  <rect x="600" width="600" height="284" rx="22" fill="url(#dots)"/>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, sans-serif">
+    <use href="#sun" transform="translate(109 114)"/>
+    <text x="172" y="149" font-size="104" letter-spacing="-5" font-weight="750" fill="#242327">Jarvis</text>
+    <text x="72" y="211" font-size="29" font-weight="500" letter-spacing="-.45" fill="#51423c">Markdown memory for you and your AI agents</text>
+  </g>
+  <g stroke-width="2" fill="none" stroke-linejoin="round">
+    <path stroke="#e48c69" d="M690 99 795 139 749 217 690 99M795 139 781 45 858 72 795 139 934 141 858 72M795 139 874 233 934 141"/>
+    <path stroke="#9382d3" d="m934 141 88-74 99 25-45 58-54-83 55-40m-143 114 142 9-53 74-89-83m89 83 87 32m-34-106 84 46"/>
+    <path stroke="#7568a2" stroke-dasharray="5 7" opacity=".6" d="m690 99 91-54m-32 172 125 16 149-9M858 72l164-5"/>
+  </g>
+  <g stroke="#fffaf4" stroke-width="4">
+    <g fill="#eb6b3e">
+      <circle cx="795" cy="139" r="17"/><circle cx="690" cy="99" r="8"/><circle cx="749" cy="217" r="11"/>
+      <circle cx="781" cy="45" r="7"/><circle cx="858" cy="72" r="10"/><circle cx="874" cy="233" r="8"/>
+    </g>
+    <g fill="#8b74cb">
+      <circle cx="1022" cy="67" r="13"/><circle cx="1077" cy="27" r="6"/><circle cx="1121" cy="92" r="8"/>
+      <circle cx="1076" cy="150" r="15"/><circle cx="1023" cy="224" r="11"/><circle cx="1110" cy="256" r="6"/><circle cx="1160" cy="196" r="8"/>
+    </g>
+  </g>
+  <circle cx="934" cy="141" r="46" fill="#fffaf6" stroke="#f6d0ba" stroke-width="2"/>
+  <use href="#sun" transform="translate(934 141) scale(.75)"/>
+</svg>
