@@ -1,0 +1,48 @@
+name: Verify Jarvis
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python: ["3.11", "3.12", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: npm --prefix web ci
+      - run: npm --prefix web run build
+      - run: uv sync --locked --no-editable --extra mcp --extra crypto
+      - run: .venv/bin/ruff check jarvis tests scripts
+      - run: .venv/bin/ruff format --check jarvis tests scripts
+      - run: .venv/bin/python -m pytest -q
+      - run: uv build --wheel
+      - run: .venv/bin/python scripts/verify_wheel.py dist/*.whl
+      - name: Verify installed CLI outside checkout
+        run: |
+          uv venv --python ${{ matrix.python }} "$RUNNER_TEMP/jarvis-smoke"
+          uv pip install --python "$RUNNER_TEMP/jarvis-smoke/bin/python" dist/*.whl
+          cd "$RUNNER_TEMP"
+          jarvis-smoke/bin/jarvis --vault "$RUNNER_TEMP/sample" remember "SQL 查询" "检查索引"
+          jarvis-smoke/bin/jarvis --vault "$RUNNER_TEMP/sample" recall "SQL" | grep -q "检查索引"
+          jarvis-smoke/bin/jarvis --vault "$RUNNER_TEMP/sample" remember "Morning preference" "Tea" --personal preference
+          jarvis-smoke/bin/jarvis --vault "$RUNNER_TEMP/sample" profile | grep -q "Morning preference"
+          jarvis-smoke/bin/jarvis --vault "$RUNNER_TEMP/sample" today | grep -q "queue"
+          jarvis-smoke/bin/python -c 'from jarvis.api import STATIC; assert (STATIC/"index.html").is_file() and list((STATIC/"assets").glob("*.js"))'
+      - name: Build and smoke-test macOS desktop
+        if: matrix.os == 'macos-latest' && matrix.python == '3.12'
+        run: |
+          bash macos/build.sh "$RUNNER_TEMP/desktop"
+          .venv/bin/python macos/test.py "$RUNNER_TEMP/desktop/Jarvis.app" "$RUNNER_TEMP/jarvis-smoke/bin/jarvis"
