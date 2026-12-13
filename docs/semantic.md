@@ -4,14 +4,16 @@
 
 ## 启用
 
-Jarvis 默认只做词项检索。语义检索需要额外安装 Python 依赖，并在启动时明确指定本机模型目录。按照 [从源码启动](../README.md#从源码启动) 构建前端后，在项目根目录运行以下命令。
+Jarvis 默认只做词项检索。语义检索需要额外安装 Python 依赖，并在启动时明确指定本机模型目录。使用已发布的安装包时，在已激活的虚拟环境中安装 [Release](https://github.com/sunnyhuihui/jarvis/releases/tag/v0.7.4) 里的 wheel，选择 `[mcp,crypto,semantic]` 扩展。
+
+从源码运行时，按[快速开始](../README.md#快速开始)中的源码步骤构建前端，在项目根目录执行以下命令。
 
 ```sh
-uv sync --locked --no-editable --extra semantic
+uv sync --locked --no-editable --extra semantic --extra mcp --extra crypto
 source .venv/bin/activate
 ```
 
-如果也在用 MCP，可在同一条 `uv sync` 命令末尾加上 `--extra mcp`。
+此命令会同时保留 MCP 和加密备份功能。
 
 准备好可信来源的 **BGE-small-zh-v1.5** ONNX 模型和配套分词器。目录下需要 `tokenizer.json` 与 `model_optimized.onnx`（也可命名为 `model.onnx`）。模型输入需包含 `input_ids` 和 `attention_mask`，可另有 `token_type_ids`，输出需包含 `last_hidden_state`。Jarvis 不附带权重，也不会联网寻找或下载模型。
 
