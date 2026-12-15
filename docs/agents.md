@@ -1,6 +1,6 @@
 # 在 Codex、WorkBuddy 和 Claude 中读写 Jarvis
 
-各助手使用自己的账号和模型，借助 MCP 调用本机知识库工具。Jarvis 使用 [MCP 官方 Python SDK](https://github.com/modelcontextprotocol/python-sdk)，默认提供五个只读工具。服务通过标准输入和输出与启动它的进程通信。接入后无需打开 Jarvis 网页。
+各助手使用自己的账号和模型，借助 MCP 调用本机知识库工具。Jarvis 使用 [MCP 官方 Python SDK](https://github.com/modelcontextprotocol/python-sdk)，默认提供七个只读工具。服务通过标准输入和输出与启动它的进程通信。接入后无需打开 Jarvis 网页。
 
 ## 第一次接入
 
@@ -66,11 +66,11 @@ jarvis --vault "$VAULT" context --scope studio "发布清单"
 
 例如，要让 Codex 提交候选，在生成命令时加上 `--access suggest`。运行 `jarvis --vault "$VAULT" mcp --config codex --access suggest`，核对输出后在客户端更新登记并重启。更改权限无需移动笔记。
 
-| 启动参数 | 额外开放的能力 |
-| --- | --- |
-| `mcp` 或 `mcp --access read` | 仅提供[五个读取工具](#怎样取证) |
-| `mcp --access suggest` | 允许 `suggest_memory` 提交候选、`save_daily_summary` 保存[每日总结](journal.md#让助手定时总结)，均需审核 |
-| `mcp --access capture` | 同时允许 `remember_memory` 直接保存和 `correct_memory` 按版本更正，允许 `manage_memory` 管理助手笔记，每日总结仍为待核实建议，适合受信任助手 |
+| 启动参数 | 工具总数 | 可用能力 |
+| --- | --- | --- |
+| `mcp` 或 `mcp --access read` | 7 | [七个读取工具](#怎样取证)，可获取整理材料并在任务结果里展示方案 |
+| `mcp --access suggest` | 10 | 另加 `suggest_memory` 提交候选、`save_organization` 提交[知识整理](#知识整理)建议、`save_daily_summary` 保存旧版每日小结，均需审核 |
+| `mcp --access capture` | 14 | 再加 `remember_memory` 直接保存、`correct_memory` 按版本更正、`manage_memory` 管理助手笔记、`govern_knowledge` 运行可撤销治理。转为事实或修订正文仍须审核 |
 
 `--agent codex`、`--agent workbuddy` 或 `--agent claude` 用于标明来源，默认 `other`。来源是本机启动配置提供的标签，无法证明操作者身份。写入权限由启动方授予，Jarvis 无法验证助手是否真的收到用户指令。请保留客户端的工具审核设置。如果希望每次写入都经本人复核，使用 `suggest`。
 
@@ -101,11 +101,56 @@ JSON
 
 启用 capture 后，仅在用户明确要求时调用 `manage_memory(note_id, expected, action, review_after?)`。必须使用刚读到的 SHA256，仅限已确认、未暂停的助手笔记。支持 `pin`、`unpin`、`mute` 和 `schedule`，设置复核日期时需传未来的 YYYY-MM-DD。恢复和核实在本机页面操作，详见[长期记忆](memory.md)。
 
+## 知识整理
+
+点击 **Jarvis 标志 → 知识整理** 生成完整提示词。[初始化、增量和全量重构](journal.md#初始化增量和全量重构)都使用同一组工具。只想定期提炼变化时，在助手里设执行频率，在 `window` 里设回看时长。
+
+### 获取材料
+
+`organize_brief(window: Window, page=1, snapshot: Snapshot | None = None)` 的首次调用只需传 `window`。以下是可直接用作 MCP 工具参数的例子，每次选一行。
+
+| 任务 | `organize_brief` 参数 |
+| --- | --- |
+| 初始化已有知识库 | `{"window":{"mode":"initialize"}}` |
+| 每周整理 studio 最近 7 天 | `{"window":{"mode":"incremental","scope":"studio","hours":168}}` |
+| 按北京时间补齐两天 | `{"window":{"mode":"incremental","start":"2026-06-06","end":"2026-06-07"}}` |
+| 全量重构 | `{"window":{"mode":"rebuild"}}` |
+
+1. 保存首份响应的 `window` 和 `snapshot`。快照包含截止时间 `until` 和入选笔记的范围、ID、版本共同生成的 `fingerprint`。查看 `eligible`、`excluded`、`breakdown` 和 `pages` 了解入选、排除及分页情况。
+2. `entries` 每页最多 20 条，按范围和 ID 排序。只要 `next_page` 有值，继续传同一 `window`、`snapshot` 和 `page=next_page`。摘录最多 480 字，`has_more=true` 时可用 `read_note` 按 `next_offset` 读取入选笔记，逐段核对 `sha256`。
+3. 全量只含当前可用的原始笔记，[排除项](journal.md#全量能读到哪些笔记)仍然生效。遇到快照变化，要从第一页重新核对。没有读完时，报告已读页数和未覆盖部分。
+
+### 提交建议
+
+有授权时，每项调用一次 `save_organization(window: Window, snapshot: Snapshot, proposal: Proposal)`。前两个参数沿用首次响应，`proposal` 写入单个 `scope`、`action`、可选的 `title`（最多 140 字）、`body`（1 至 16,000 字）和 `references`。引用是实际用到的 `id` 和 `sha256` 对象列表，每项建议限同一范围内 1 至 100 条不同原文。超出时按主题拆分。标题和正文不要新增双链。修订原文时须原样保留已有双链。
+
+| `action` | 模式 | 提交要求与审核效果 |
+| --- | --- | --- |
+| `summary` | `incremental` | 提炼决定、方法和待核实事项。没有值得记录的变化就跳过 |
+| `guide` | `initialize` 或 `rebuild` | 建立主题导航，Jarvis 附上原文入口 |
+| `classify` | `rebuild` | 仅引用一篇，`body` 写理由。仅此操作传 `category`，取 `work`、`code`、`life`、`learn` 或 `inbox`。确认后只更新分类元数据，不移动文件 |
+| `revise` | `rebuild` | 仅引用一篇，必须先读完整原文，`body` 写完整替换正文 |
+| `merge` | `rebuild` | 至少引用两篇，确认后形成一篇新笔记并保留各篇原文 |
+
+个人事实、背景和偏好不接受 `classify` 或 `revise`。回执中 `action=duplicate` 时，复用已有记录。未收纳的建议进入「助手记录 → 待确认」。已收纳的参考稿可在「智能整理 → 整理成果」查看和核实。只读时只展示方案，禁止调用其他工具绕过审核。
+
+旧任务可继续使用 `daily_brief` 和 `save_daily_summary(day, scope, summary, references)`。[旧版每日任务](journal.md#已有每日任务)固定回看 24 小时，迁移时需同步替换提示词和执行频率。
+
+### 自动收纳与一键治理
+
+升级后重新加载 MCP 工具。助手需要 `capture` 权限才能调用 `govern_knowledge`。`suggest` 可以交建议，不能自动收纳。只有用户明确要求时才执行以下操作。
+
+- **本次自动收纳**。按范围归组，仅取本次 `save_organization` 中 `action=suggested`、`verified=true` 的新回执。按 1 至 100 条分批。每批先调用 `knowledge_health(scope="studio")`，再把相同范围和返回的 `token` 传给 `govern_knowledge`，同时提供 `receipts=[{"id":"…","sha256":"…"}]`。只收纳符合条件的参考稿与分类，不处理待核实正文。重复回执、其他助手提交或已变化的版本会被拒绝。没有新增时直接跳过。旧客户端缺少 `receipts` 参数时停止收纳。
+- **整个指定范围一键治理**。用户明确授权整个范围的默认规则时才省略 `receipts`，再次检查 `scope`。省略 `scope` 涉及全库。版本已变或有文件告警时停止，重新查看范围与建议。
+- 返回的 `id` 为批次标识，`changed` 是实际处理数。无变化时没有新批次。可以在「智能整理 → 操作记录」撤销。收纳不会修改原文或提升可信度。更多例子见[使用手册](governance.md)。
+
 ## 怎样取证
 
 | 工具 | 输入 | 输出 |
 | --- | --- | --- |
-| `daily_brief` | 可选 `scope`，默认所有范围 | [每日整理](journal.md#让助手定时总结)所需的最近 24 小时变更、摘录和版本依据，最多 30 条。 |
+| `knowledge_health` | 可选 `scope` | 整体健康度、覆盖数、各类待办数量、文件告警数和预览版本 `token`，不提供待核实正文。 |
+| `organize_brief` | 必填 `window`，翻页传 `page`、`snapshot` | [知识整理](#知识整理)的材料、版本、快照和排除统计，每页最多 20 条。 |
+| `daily_brief` | 可选 `scope`，默认所有范围 | 旧任务最近 24 小时的变更、摘录和版本依据，最多 30 条。 |
 | `recall_context` | 可选 `query` 和 `limit`，另可选 `scope` 或 `project` | [接续任务](memory.md)，一次只返回一个范围内的有效上下文。未指定查询时给出概览。 |
 | `find_notes` | 必填 `query`，可选 `scope` 和 `limit` | 按关键词或 `#标签` 搜索，返回 `notes` 列表，每篇最多摘录 360 字。 |
 | `read_note` | 必填 `note_id`，可选 `offset`，从 0 开始 | 按稳定 ID 读取，每次最多 4,096 字。`next_offset` 为下一段起点，为空时表示结束。 |
@@ -123,11 +168,11 @@ JSON
 | --- | --- |
 | 找不到 `--config` 或 MCP 扩展 | 比对 `command -v jarvis`、`jarvis --version` 和 `jarvis mcp --help`。确认当前环境安装了带 `[mcp]` 的新版 wheel。 |
 | 命令行有结果，助手没有 | 检查客户端是否重载、是否调用工具，以及登记的可执行文件和库目录是否仍有效。JSON 里使用绝对路径，避免依赖 `~` 或 `$HOME` 展开。 |
-| 只能读，不能保存 | 默认仅有五个只读工具。需要审核时选 `suggest`。工具拒绝写入时，不要让助手改走 CLI 绕过权限。 |
+| 只能读，不能保存 | 默认仅有七个只读工具。需要审核时选 `suggest`。工具拒绝写入时，不要让助手改走 CLI 绕过权限。 |
 | 想撤销授权 | 在客户端移除对应服务并结束其进程，库目录中的文件会保留。 |
 
 ## 信任边界
 
-- 只读工具仅返回知识目录中标记为 `active` 的非来源笔记。待审、归档、索引、来源全文、原件和历史修订不开放。MCP 不提供任意文件读写、删除、导入和命令执行能力。
+- 健康检查只提供汇总和版本。原文工具只返回未暂停的正式笔记。为历史追溯可查到过期的原始陈述，依赖不可用原文的整理稿会隐藏。需要当前做法时请用 `recall_context`。待审、归档、索引、来源全文、原件和历史修订不开放。MCP 不提供任意文件读写、删除、导入和命令执行能力。
 - **具备调用权限的助手可以多次检索并分页读取整套有效笔记。** `scope` 是检索条件，不能限制权限。关联笔记也可能跨范围。将可分享的内容放入单独的库，先用虚构数据验证。
 - Jarvis 通过本地进程返回结果，接收结果的客户端可能将资料传给远程模型或写入日志。来源中的地址、标题和正文仍可能包含敏感信息。请确认客户端的数据处理方式，并保留对工具调用的审核能力。更多说明见 [MCP 工具规范](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)。

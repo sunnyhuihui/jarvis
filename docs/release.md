@@ -8,8 +8,8 @@
 npm --prefix web ci
 npm --prefix web run build
 uv sync --locked --no-editable --extra mcp --extra crypto
-.venv/bin/ruff check jarvis tests scripts
-.venv/bin/ruff format --check jarvis tests scripts
+.venv/bin/ruff check jarvis tests scripts macos/*.py
+.venv/bin/ruff format --check jarvis tests scripts macos/*.py
 .venv/bin/python -m pytest -q
 uv build --wheel
 .venv/bin/python scripts/verify_wheel.py dist/*.whl
@@ -25,7 +25,9 @@ uv build --wheel
 - 可选的真实中文检索测试需安装 `semantic` 扩展并设置 `JARVIS_TEST_BGE`。未配置时会跳过真实权重测试，详见[语义检索](semantic.md)。
 - 在桌面和窄屏验证搜索、缩放、图谱跳转、键盘操作。用合成数据检查模型失效时是否回到原文。不使用真实账号、工作凭据或私人资料。
 - 在临时用户目录用模拟客户端核对[连接流程](agents.md)，测试取消、无安装、配置冲突和不同权限。演示库和只读库只应返回示例，不能写入配置或测试模型。
-- 以合成数据检查[每日整理](journal.md#让助手定时总结)的跨日、重复提交和版本变化，用模拟接口检查云端关闭、本机回退、引用失败以及密钥不落入库文件或备份。
+- 以合成数据检查[知识整理](journal.md#让助手定时总结)的全量分页、跨日、重复提交、确认前原文变更与版本恢复，用模拟接口检查云端关闭、本机回退、引用失败以及密钥不落入库文件或备份。
+- 用[治理演示](governance.md#三分钟体验)检查一键处理三条、整批撤销、引用变化后的问答暂停、操作历史的备份与还原。任务运行仅用模拟客户端，验证暂停后重启和跨范围拒绝。检查 `mcp` 三档工具数 7、10、14。
+- 本机安装 `voice` 后可用合成录音和预先备好的离线模型验证转写。用合成中文图片、混合 PDF 检查页码和原句。权重、录音、用户词表与私人剪藏都不应进入分发文件。
 - 逐项审查 Git 历史、作者信息、压缩包、截图、锁文件源及构建产物。排除私有路径、内部域名、访问令牌、真实笔记和附件。发布校验和，保留第三方许可证。
 - 核对版本号、包名和产品名的可用性以及许可主体。当前 MIT 是仓库提供的开放许可方案，公开前应确认与计划中的商业授权模式一致。参阅 [OSI 的 MIT 文本](https://opensource.org/license/mit)。
 - 若要提供付费服务，还需单独完成身份、权限、数据保留、加密与恢复、服务支持和计费验证。此版本不适合直接部署到公网。
