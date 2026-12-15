@@ -83,3 +83,23 @@ def test_seed_refuses_unindexed_content_without_creating_files(tmp_path, path):
         seed(Store(tmp_path))
     assert original.read_bytes() == b"unchanged"
     assert list(tmp_path.rglob("*")) == before
+
+
+def test_showcase_can_govern_then_undo_offline(tmp_path):
+    from jarvis import governance
+    from jarvis.demo import showcase
+
+    engine = Engine(tmp_path)
+    showcase(engine)
+    preview = governance.summary(engine)
+    versions = {n["id"]: n["sha256"] for n in engine.store.all()}
+    assert preview["automatic"] == {"extract": 2, "file": 1}
+    batch = governance.execute(engine, preview["token"])
+    clean = governance.summary(engine)
+    assert not clean["automatic"]
+    assert clean["score"] > preview["score"]
+    assert clean["review"] == preview["review"]
+    assert clean["ready"] == preview["ready"]
+    governance.undo(engine, batch["id"])
+    assert governance.summary(engine)["automatic"] == preview["automatic"]
+    assert {n["id"]: n["sha256"] for n in engine.store.all()} == versions

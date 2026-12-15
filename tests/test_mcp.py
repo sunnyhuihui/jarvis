@@ -45,7 +45,7 @@ def call(server, tool, **kwargs):
     return payload
 
 
-def test_only_five_read_tools_and_no_write_to_disk(vault):
+def test_only_seven_read_tools_and_no_write_to_disk(vault):
     before = {p: p.read_bytes() for p in vault.root.rglob("*") if p.is_file()}
     server = create_server(vault.root)
     tools = asyncio.run(server.list_tools())
@@ -55,6 +55,8 @@ def test_only_five_read_tools_and_no_write_to_disk(vault):
         "related_notes",
         "recall_context",
         "daily_brief",
+        "organize_brief",
+        "knowledge_health",
     }
     assert all(t.annotations.readOnlyHint and not t.annotations.openWorldHint for t in tools)
     results = call(server, "find_notes", query="相册")["notes"]
