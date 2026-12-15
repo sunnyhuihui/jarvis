@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/cover.svg" alt="Jarvis · 你和 AI 助手共用的本地 Markdown 知识库" width="100%"></p>
 
 <p align="center">
-  <a href="https://github.com/sunnyhuihui/jarvis/releases/tag/v0.7.4"><img src="https://img.shields.io/badge/release-v0.7.4-e96132" alt="v0.7.4"></a>
+  <a href="https://github.com/sunnyhuihui/jarvis/releases/tag/v0.12.0"><img src="https://img.shields.io/badge/release-v0.12.0-e96132" alt="v0.12.0"></a>
   <a href="https://github.com/sunnyhuihui/jarvis/actions/workflows/ci.yml"><img src="https://github.com/sunnyhuihui/jarvis/actions/workflows/ci.yml/badge.svg?branch=main" alt="Verify Jarvis"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3971a5" alt="Python 3.11+">
   <a href="docs/agents.md"><img src="https://img.shields.io/badge/MCP-stdio-7764b5" alt="MCP over stdio"></a>
@@ -24,6 +24,16 @@
 **今天在 Codex 里说「帮我记住」，明天换到 WorkBuddy，也能问「上次怎么搞定的？」**
 
 ![临时演示库里的项目、学习、代码和生活笔记自动连成知识图谱](docs/graph.png)
+
+## 从一堆笔记到可以复用的经验
+
+**[下载 v0.12.0 完整包](https://github.com/sunnyhuihui/jarvis/releases/download/v0.12.0/Jarvis-0.12.0-release.zip)** · [更新说明](https://github.com/sunnyhuihui/jarvis/releases/tag/v0.12.0) · [macOS 安装与升级](docs/desktop.md)
+
+打开[智能整理](docs/governance.md)，看哪些资料还没整理、哪些原文已变化、哪些记忆能用于问答。点「一键治理」在本机摘录原句、收纳参考稿、调整展示分类、折叠副本。觉得不合适，到「操作记录」撤销本批。
+
+![知识治理中心，虚构库示例](docs/governance.png)
+
+「让 Agent 整理」可用所选 Codex 或 WorkBuddy 模型建立导航、按时段总结或全量重构。先预览实际发送的笔记，再同意运行。可在批次之间暂停、恢复，用上次的截止时间补漏。只想在助手里运行，也可以复制提示词。涉及事实确认、原文改写和冲突时，由你对照依据决定。
 
 ## 一条笔记，两个助手
 
@@ -55,7 +65,7 @@
 2. **文件改了，自动收新版本。** 开启[自动收件](docs/watch.md)后，服务运行期间，把文件放进指定文件夹就行。同样的内容会去重，改过的文件另存一版，旧资料依然能翻出来。
 3. **把长文变短。** 打开「资料库」，点[提炼笔记](docs/distill.md)。一份几千字的会议纪要，可以先挑出决定、适用条件和待确认事项。你对照原文看一眼，保存后就能用来问答。
 4. **问一句，拿回原文。** 默认在本机查找相关段落，点引用就能看出处。想让 AI 帮你把几篇笔记提取成清单，可以[选择问答模型](docs/models.md)，也可以直接让接入的 Agent 来做。
-5. **让助手定期整理。** 在 Codex 或 WorkBuddy 里设好[每日整理](docs/journal.md#让助手定时总结)，助手就能把最近 24 小时的笔记变化整理成一份小结，等你核对。
+5. **让助手定期整理。** 在「整理任务 → [复制给 Agent](docs/journal.md#让助手定时总结)」生成提示词。回看时间默认近 7 天，频率和模型由你在助手里选择。已有的每日小结任务可以继续使用。
 
 **想立刻试试？** 演示库里有两条互相打架的评审时间。问「原型评审什么时候？」亲手核对一次，再问一遍，就知道 Jarvis 是怎么记住新决定的。
 
@@ -63,16 +73,17 @@
 
 Jarvis 支持 **macOS 和 Linux**，界面为简体中文。搜索、图谱和原文问答可以离线用，无需注册、API Key 或下载模型。
 
-需要 **Python 3.11+**。以下命令适用于 macOS 或 Linux 的 Bash 和 Zsh。安装包自带网页，下面的命令会一并安装 MCP 和加密备份扩展。首次安装需要联网下载依赖。
+准备 **Python 3.11+**，解压 [Jarvis 0.12.0 完整包](https://github.com/sunnyhuihui/jarvis/releases/download/v0.12.0/Jarvis-0.12.0-release.zip)，进入含有 `SHA256SUMS` 的目录。以下命令会校验包内文件，安装自带网页的 wheel、MCP 和加密备份扩展，并启动临时演示库。首次安装需要联网下载依赖。
 
 ```sh
+shasum -a 256 -c SHA256SUMS
 python3 -m venv "$HOME/.jarvis-env"
 source "$HOME/.jarvis-env/bin/activate"
-python -m pip install 'jarvis-local-kb[mcp,crypto] @ https://github.com/sunnyhuihui/jarvis/releases/download/v0.7.4/jarvis_local_kb-0.7.4-py3-none-any.whl'
+python -m pip install './jarvis_local_kb-0.12.0-py3-none-any.whl[mcp,crypto]'
 jarvis demo --open
 ```
 
-浏览器会打开 [127.0.0.1:7731](http://127.0.0.1:7731)。如果端口已占用，试试 `jarvis demo --port 7732 --open`。演示库有 64 条虚构记录，其中 2 条是待核实建议。**在终端按 Ctrl+C 停止，演示数据随之清空。**
+浏览器会打开 [127.0.0.1:7731](http://127.0.0.1:7731)。如果端口已占用，试试 `jarvis demo --port 7732 --open`。演示库有 64 篇虚构笔记、2 份资料和 1 篇待收纳导航，可直接试一键治理。**在终端按 Ctrl+C 停止，演示数据随之清空。**
 
 要保存自己的内容，请启动独立的可写库。新开终端时先激活上面的环境。
 
@@ -97,18 +108,17 @@ jarvis --vault "$HOME/Jarvis" import "./会议纪要.docx"
 <details>
 <summary><strong>从本地安装包或源码运行</strong></summary>
 
-可从 [GitHub Releases](https://github.com/sunnyhuihui/jarvis/releases/tag/v0.7.4) 下载 wheel 和 SHA256SUMS。在同一目录核验后，用已激活的虚拟环境安装。
+升级已有安装时，请先[备份知识库](docs/backup.md)，退出桌面端和服务，激活原来的虚拟环境，在解压后的完整包目录中运行以下命令。重启服务后，在助手中重新加载 MCP 工具，即可使用 `knowledge_health` 与 `govern_knowledge`。
 
 ```sh
 shasum -a 256 -c SHA256SUMS
-python -m pip install './jarvis_local_kb-0.7.4-py3-none-any.whl[mcp,crypto]'
+python -m pip install './jarvis_local_kb-0.12.0-py3-none-any.whl[mcp,crypto]'
 ```
 
 从源码构建需要 [uv](https://docs.astral.sh/uv/)、Node.js 24 和 npm。源码压缩包不含编译后的网页，请先构建前端。
 
 ```sh
-git clone https://github.com/sunnyhuihui/jarvis.git
-cd jarvis
+# 解压 0.12.0 源码后，在包含 pyproject.toml 的目录运行
 npm --prefix web ci
 npm --prefix web run build
 uv sync --locked --no-editable --extra mcp --extra crypto
@@ -116,7 +126,7 @@ source .venv/bin/activate
 jarvis demo --open
 ```
 
-[macOS 桌面预览](docs/desktop.md)可从源码构建，依赖同版本的命令行工具，尚未经过 Apple 公证。
+[macOS 桌面预览](docs/desktop.md)随完整包提供，也可从源码构建。它依赖同版本的命令行工具，采用临时签名，尚未经过 Apple 公证。
 
 </details>
 
@@ -154,7 +164,7 @@ jarvis --vault "$VAULT" mcp --config codex
 | --- | --- |
 | `read`（默认） | 在不同对话中找回有效的决定和原文 |
 | `suggest` | 把复用方法提交到「助手记录」，由你审核后才生效 |
-| `capture` | 仅供可信助手直接保存、更正，并按版本管理记录 |
+| `capture` | 仅供可信助手直接保存、更正、按版本管理记录和执行可撤销治理 |
 
 [完整配置与排查](docs/agents.md) · [通用 Agent Skill](skills/jarvis/SKILL.md) · [安排每日总结](docs/journal.md#让助手定时总结)
 
@@ -180,15 +190,16 @@ jarvis --vault "$VAULT" mcp --config codex
 <details>
 <summary>查看应用内使用指南</summary>
 
-![点击左上角 Jarvis 打开使用指南、助手接入、每日整理和问答模型设置](docs/guide.png)
+![点击左上角 Jarvis 打开使用指南、助手接入、整理和问答模型设置](docs/guide.png)
 </details>
 
 ## 使用手册
 
 | 目标 | 从这里开始 |
 | --- | --- |
+| 检查健康度、让助手归纳 | [一键治理、批量撤销、助手任务](docs/governance.md) · [定时整理](docs/journal.md#让助手定时总结) |
 | 记笔记、整理双链 | ⌘/Ctrl + J 新建，⌘/Ctrl + K 搜索。了解[分类与问答](docs/insights.md)、[文件格式和迁移](docs/storage.md) |
-| 把资料变成可引用的笔记 | [拖入 Markdown、PDF、Office 或图片](docs/import.md) · [核对提炼稿](docs/distill.md) · [自动收件](docs/watch.md) |
+| 把资料变成可引用的笔记 | [导入文档、图片、录音或剪藏网页](docs/import.md) · [核对提炼稿](docs/distill.md) · [自动收件](docs/watch.md) |
 | 在网页里使用生成模型 | [本机模型、DeepSeek、Codex、WorkBuddy](docs/models.md) · [可选的离线语义检索](docs/semantic.md) |
 | 保留修订与原件 | [ZIP 备份](docs/backup.md) · [加密备份与隔离恢复](docs/encrypted.md) · [时间线](docs/timeline.md) |
 | 参与开发 | [设计与取舍](docs/design.md) · [贡献指南](CONTRIBUTING.md) · [发布检查](docs/release.md) · [更新日志](CHANGELOG.md) |

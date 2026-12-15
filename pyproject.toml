@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jarvis-local-kb"
-version = "0.7.4"
+version = "0.12.0"
 description = "A local, file-first knowledge workspace for people and agents"
 readme = "README.md"
 license = "MIT"
@@ -33,6 +33,9 @@ semantic = ["numpy>=1.26,<3", "onnxruntime>=1.19,<2", "tokenizers>=0.20,<1"]
 mcp = [
     "mcp>=1.30,<2",
 ]
+voice = [
+    "faster-whisper>=1.1,<2",
+]
 
 [dependency-groups]
 dev = ["pytest>=8,<10", "httpx2>=2,<3", "ruff>=0.11,<1"]
@@ -45,7 +48,7 @@ default = true
 packages = ["jarvis"]
 
 [tool.setuptools.package-data]
-jarvis = ["static/*", "static/assets/*"]
+jarvis = ["*.swift", "static/*", "static/assets/*"]
 
 [tool.ruff]
 line-length = 105
