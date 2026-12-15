@@ -88,6 +88,12 @@ final class Service: NSObject, URLSessionTaskDelegate {
         process.executableURL = URL(fileURLWithPath: settings.executable)
         process.arguments = ["--vault", settings.vault, "serve", "--port", String(settings.port)]
             + (settings.embeddings.map { ["--embeddings", $0] } ?? [])
+        let helper = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/Recognize")
+        if FileManager.default.isExecutableFile(atPath: helper.path) {
+            var env = ProcessInfo.processInfo.environment
+            env["JARVIS_VISION_HELPER"] = helper.path
+            process.environment = env
+        }
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
