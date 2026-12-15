@@ -69,7 +69,7 @@ function Examples() {
 }
 
 function Entry({ note: n, open }: { note: Note; open: Open }) {
-  const pending = n.status === 'needs-review'
+  const pending = n.status === 'needs-review' && !n.filed
   return (
     <button className={'agent-entry' + (pending ? ' suggested' : '')} onClick={() => open(n.id)}>
       <div className="agent-meta">
@@ -89,7 +89,7 @@ function Entry({ note: n, open }: { note: Note; open: Open }) {
           {n.tags.slice(0, 3).map((t) => '　#' + t)}
         </small>
         <span>
-          {pending ? '核对内容' : active(n) ? '打开笔记' : '查看归档'}
+          {n.filed ? '查看参考' : pending ? '核对内容' : active(n) ? '打开笔记' : '查看归档'}
           {pending ? <ArrowUpRight /> : <ChevronRight />}
         </span>
       </footer>
@@ -101,7 +101,8 @@ export function Agents({ db, open }: { db: Workspace; open: Open }) {
   const [filter, choose] = useState('all')
   const notes = db.notes.filter((n) => n.agent && (filter === 'all' || filter === n.agent))
   const groups = [
-    ['待确认', notes.filter((n) => n.status === 'needs-review')],
+    ['待确认', notes.filter((n) => n.status === 'needs-review' && !n.filed)],
+    ['整理参考', notes.filter((n) => n.filed)],
     ['已入库', notes.filter(active)],
     ['已归档', notes.filter((n) => n.status === 'archived')],
   ] as const

@@ -1,0 +1,237 @@
+.profile-tabs {
+  margin-bottom: 22px;
+}
+.growth {
+  overflow-wrap: anywhere;
+}
+.growth-head,
+.growth-header,
+.growth h3,
+.growth-overview > small,
+.growth a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.growth-head {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.growth-head h2 {
+  margin-right: auto;
+  font-size: 24px;
+  letter-spacing: -0.5px;
+}
+.growth-head select {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 7px 12px;
+  font-size: 13px;
+  max-width: 42%;
+}
+.growth-overview {
+  margin: 22px 0 28px;
+  background: linear-gradient(125deg, #f2f8f5, #f5f8fb);
+  padding: 22px 26px;
+  border-radius: 17px;
+}
+.growth-total {
+  display: flex;
+  justify-content: space-between;
+  max-width: 760px;
+  gap: 10px;
+  font-size: 13px;
+  color: #67746e;
+}
+.growth-total strong {
+  font-size: 30px;
+  color: #19312b;
+  font-weight: 570;
+  letter-spacing: -1px;
+}
+.growth-plot {
+  margin: 14px 0;
+}
+.growth-bars {
+  display: flex;
+  height: 70px;
+  gap: clamp(1px, 0.3vw, 5px);
+}
+.growth-bars button {
+  flex: 1;
+  display: flex;
+  align-items: end;
+  height: 100%;
+  border-radius: 5px;
+  max-width: 100%;
+}
+.growth-bars i {
+  display: block;
+  background: #3d947a;
+  width: 100%;
+  border-radius: 4px 4px 1px 1px;
+}
+.growth-bars button:disabled i {
+  background: #96aa9f;
+}
+.growth-bars button[aria-pressed='true'] i,
+.growth-bars button:hover:not(:disabled) i {
+  background: var(--accent);
+}
+.growth-plot small {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+.growth small,
+.growth-label {
+  color: #6b7577;
+  font-size: 12px;
+}
+.growth-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+  gap: clamp(26px, 4vw, 62px);
+}
+.growth-header {
+  justify-content: space-between;
+}
+.growth h3 {
+  font-size: 16px;
+  min-height: 32px;
+  margin: 24px 0 12px;
+}
+.growth h3:first-child {
+  margin-top: 0;
+}
+.growth-header h3:first-child {
+  margin: 0;
+}
+.growth h3 > svg {
+  width: 17px;
+  color: #546560;
+}
+.growth summary {
+  padding: 10px 0;
+}
+.growth-label,
+.growth-trend summary {
+  display: grid;
+  grid-template-columns: minmax(70px, 1fr) minmax(40px, 1.3fr) 32px 32px;
+  align-items: center;
+  gap: 10px;
+  text-align: right;
+}
+.growth-label {
+  margin: 14px 0 5px;
+}
+.growth-label > span:first-child {
+  grid-column: 1/3;
+  text-align: left;
+}
+.growth-trend summary > span {
+  text-align: left;
+  font-size: 13px;
+}
+.growth-trend summary::-webkit-details-marker {
+  display: none;
+}
+.growth-trend summary:hover > span {
+  color: var(--accent);
+}
+.growth-trend i {
+  display: block;
+  height: 7px;
+  background: #3d947a;
+  border-radius: 2px;
+}
+.growth-trend i + i {
+  margin-top: 3px;
+  background: #d9e0dc;
+}
+.growth-card,
+.growth-records,
+.growth-trend {
+  border-bottom: 1px solid var(--line);
+}
+.growth-links {
+  padding: 4px 0 12px;
+}
+.growth-links button {
+  display: flex;
+  width: 100%;
+  text-align: left;
+  gap: 7px;
+  padding: 8px 2px;
+  color: #3d4743;
+  font-size: 13px;
+}
+.growth-links span:nth-child(2) {
+  flex: 1;
+  margin-right: auto;
+}
+.growth-links button small,
+.growth-links button svg {
+  flex: none;
+}
+.growth-links button:hover {
+  background: #fff1;
+}
+.growth-card small {
+  display: block;
+  margin-top: 4px;
+}
+.growth-card .textbtn {
+  display: flex;
+  padding: 4px 0;
+  font-size: 13px;
+  text-align: left;
+}
+.growth a {
+  font-size: 13px;
+  margin-top: 13px;
+  color: #34735e;
+  text-decoration: none;
+}
+.growth-help {
+  margin-top: 24px;
+  font-size: 13px;
+  color: #606864;
+}
+@media (max-width: 925px) {
+  .growth-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .growth-overview {
+    padding: 15px;
+  }
+  .growth-total {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .growth-total strong {
+    font-size: 24px;
+  }
+}
+@media (max-width: 520px) {
+  .growth-head > .switch {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .growth-head .switch button {
+    flex: 1;
+  }
+  .growth-header .switch button {
+    font-size: 12px;
+    padding: 5px 9px;
+  }
+  .growth-plot small {
+    font-size: 10px;
+  }
+  .growth-columns {
+    gap: 18px;
+  }
+  .growth-bars {
+    gap: 1px;
+  }
+}

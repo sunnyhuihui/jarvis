@@ -113,10 +113,12 @@ dialog.guide {
   display: grid;
   gap: 10px;
 }
+.gd-modes,
 .gd-shortcuts {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .gd-shortcuts a,
+.gd-modes button,
 .gd-clients button {
   color: inherit;
   text-decoration: none;
@@ -132,6 +134,7 @@ dialog.guide {
   gap: 5px 8px;
 }
 .gd-shortcuts a:hover,
+.gd-modes button:hover,
 .gd-clients button:hover {
   background: var(--paper);
 }
@@ -194,6 +197,7 @@ dialog.guide {
 .gd-clients small {
   gap: 4px;
 }
+.gd-modes button[aria-pressed='true'],
 .gd-clients button[aria-pressed='true'] {
   background: #fff6f1;
   color: #b1411e;
@@ -257,12 +261,82 @@ dialog.guide {
 .gd-routes p {
   margin-bottom: 0;
 }
+.gd-modes {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 8px;
+}
+.gd-modes button {
+  font-weight: 550;
+  padding: 11px 4px;
+}
+.gd-fields {
+  display: flex;
+  gap: 12px;
+}
+.gd-organize label {
+  min-width: 0;
+  flex: 1;
+  display: block;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+.gd-organize label :is(input, textarea, select) {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px 11px;
+  border: 1px solid #e1e2e1;
+  border-radius: 9px;
+  min-height: 37px;
+}
+.gd-organize label.gd-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gd-organize label.gd-file input[type='checkbox'] {
+  width: auto;
+  margin: 0;
+  min-height: 0;
+}
+.gd-organize label textarea {
+  resize: vertical;
+}
+.gd-preview {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  font-size: 13px;
+}
+.gd-preview [role='status'] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-bottom: 3px;
+  color: var(--muted);
+}
+.gd-preview [role='status'] strong {
+  color: #2c2e30;
+}
+.gd-preview details[open] {
+  width: 100%;
+}
+.gd-preview details span {
+  display: inline-block;
+  margin-right: 12px;
+}
+.gd-preview + p {
+  margin: 10px 0 3px;
+  font-size: 13px;
+}
 @media (max-width: 600px) {
   .gd-tabs {
     justify-content: space-between;
     gap: 4px;
     font-size: 13px;
   }
+  .gd-modes button svg,
   .gd-tabs button svg {
     display: none;
   }
@@ -297,5 +371,12 @@ dialog.guide {
   }
   .gd-permission .btn {
     width: 100%;
+  }
+}
+
+@media (max-width: 420px) {
+  .gd-fields {
+    flex-direction: column;
+    gap: 0;
   }
 }

@@ -1,0 +1,251 @@
+.tk {
+  max-width: 1260px;
+  margin: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.52fr) minmax(290px, 1fr);
+  align-items: start;
+  gap: clamp(20px, 3.1vw, 54px);
+  padding: 32px clamp(22px, 4vw, 70px) 72px;
+  overflow-wrap: anywhere;
+}
+.tk .switch {
+  margin-bottom: 24px;
+}
+.tk h2 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 17px;
+  margin: 0;
+}
+.tk .gd-organize textarea {
+  resize: vertical;
+  min-height: 66px;
+}
+.tk .gd-modes button {
+  white-space: nowrap;
+}
+.tk .gd-modes svg {
+  width: 17px;
+  height: 17px;
+}
+.tk .gd-panel > p {
+  font-size: 13px;
+}
+.tk-line,
+.tk-entry,
+.tk-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tk-line {
+  flex-wrap: wrap;
+}
+.tk .tk-line .textbtn {
+  flex-shrink: 0;
+}
+.tk-line > small svg,
+.tk-note svg {
+  vertical-align: middle;
+  color: #29765b;
+  margin-right: 5px;
+}
+.tk .tk-line > small {
+  flex: 1;
+  min-width: 120px;
+}
+.tk small,
+.tk-note {
+  color: #707579;
+  font-size: 12px;
+  line-height: 1.65;
+}
+.tk .tk-preview {
+  margin: 12px 0 16px;
+  border-radius: 14px;
+  padding: 11px 18px 15px;
+  background: #f1f7f4;
+}
+.tk-preview strong {
+  color: #245844;
+}
+.tk-preview .tk-line .icon {
+  width: 24px;
+  height: 24px;
+}
+.tk summary {
+  font-size: 13px;
+  color: #485653;
+  padding: 6px 0 3px;
+}
+.tk details > small,
+.tk-history small {
+  display: block;
+}
+.tk-entry {
+  margin: 5px 0;
+  min-width: 0;
+}
+.tk-entry button,
+.tk-link {
+  flex: 1;
+  text-align: left;
+  justify-content: flex-start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.tk-entry button svg,
+.tk-link svg {
+  flex: none;
+}
+.tk-entry button:hover,
+.tk-link:hover {
+  color: var(--accent);
+}
+.tk-entry > input {
+  flex: none;
+  accent-color: #318268;
+}
+.tk-entry > small {
+  max-width: 40%;
+  text-align: right;
+}
+.tk-agent {
+  margin: 15px 0 22px;
+}
+.tk-agent .textbtn,
+.tk-line .textbtn {
+  font-size: 13px;
+}
+.tk .gd-organize .gd-file {
+  align-items: flex-start;
+  gap: 10px;
+}
+.tk .gd-organize .gd-file input[type='checkbox'] {
+  appearance: auto;
+  flex: none;
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+.tk-permit {
+  margin: 10px 0 17px;
+  color: #51585b;
+}
+.tk-empty,
+.tk-record {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  padding: 18px;
+  margin: 14px 0;
+}
+.tk-empty {
+  padding: 32px 25px;
+  text-align: center;
+  background: var(--paper);
+  border: none;
+}
+.tk-empty svg {
+  margin: auto auto 8px;
+  display: block;
+  width: 30px;
+  height: 30px;
+  color: #929894;
+}
+.tk-empty p,
+.tk-record p,
+.tk-other p {
+  color: #676c70;
+  font-size: 13px;
+  line-height: 1.7;
+  margin: 9px 0 0;
+}
+.tk-record.running {
+  border-color: #a4cdb9;
+}
+.tk-record strong {
+  font-weight: 600;
+}
+.tk-record [role='status'] {
+  font-size: 12px;
+  color: #9e5328;
+  background: #fff2db;
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+.tk-record:is(.done, .running) [role='status'] {
+  color: #1a7154;
+  background: #e1f5ed;
+}
+.tk-record > small {
+  margin-top: 6px;
+}
+.tk-record progress {
+  display: block;
+  margin: 12px 0 5px;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  accent-color: #318268;
+}
+.tk-record progress::-webkit-progress-bar {
+  border-radius: 6px;
+  background: #e7edea;
+}
+.tk-record progress::-webkit-progress-value {
+  border-radius: 6px;
+  background: #318268;
+}
+.tk-record .tk-line:nth-of-type(2) small {
+  flex: none;
+  min-width: 0;
+}
+.tk-record .tk-buttons {
+  justify-content: flex-end;
+}
+.tk-buttons:not(:empty),
+.tk-confirm {
+  margin-top: 10px;
+}
+.tk-confirm button {
+  margin: 8px 8px 0 0;
+}
+.tk-record .icon {
+  color: var(--muted);
+  width: 24px;
+  height: 24px;
+}
+.tk-link {
+  width: 100%;
+  padding: 6px 0;
+}
+.tk-other {
+  border-top: 1px solid var(--line);
+  padding: 9px 0;
+}
+@media (max-width: 1040px) {
+  .tk {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 760px;
+  }
+}
+@media (max-width: 560px) {
+  .tk {
+    padding: 18px 15px 65px;
+  }
+  .tk .switch button {
+    font-size: 12px;
+    padding: 7px 9px;
+  }
+  .tk .gd-modes svg {
+    display: none;
+  }
+  .tk-line .btn.primary {
+    width: 100%;
+  }
+  .tk .gd-modes button {
+    font-size: 12px;
+  }
+}

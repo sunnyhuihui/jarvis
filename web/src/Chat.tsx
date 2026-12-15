@@ -1,6 +1,5 @@
 import { Children, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import Markdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
+import Markdown from './Markdown'
 import {
   ArrowUp,
   ArrowUpRight,
@@ -286,7 +285,12 @@ function References({
           const color = number && note ? categories[note.category].color : '#999fa5'
           const outdated = c.sha256 && c.sha256 !== note?.sha256
           return (
-            <button key={c.id} className="source-item" onClick={() => open(c.id)} disabled={!note}>
+            <button
+              key={c.id}
+              className="source-item"
+              onClick={() => open(c.id, c)}
+              disabled={!note}
+            >
               <span style={{ color }}>
                 {number && <b style={{ background: color }}>{number}</b>}
                 {number
@@ -312,7 +316,7 @@ function References({
           key={c.id}
           className="source-item"
           disabled={!index.has(c.id)}
-          onClick={() => open(c.id)}
+          onClick={() => open(c.id, c)}
         >
           <span>
             <Link2 size={14} />
@@ -332,8 +336,6 @@ function AnswerText({ answer, open }: { answer: Answer; open: Open }) {
   if (answer.mode === 'extract') return <div className="extract-text">{link(answer.answer)}</div>
   return (
     <Markdown
-      remarkPlugins={[remarkGfm]}
-      skipHtml
       components={{
         img: () => null,
         a: ({ children }) => <>{children}</>,
@@ -350,7 +352,7 @@ function AnswerText({ answer, open }: { answer: Answer; open: Open }) {
       const citation = /^\[(\d+)\]$/.exec(part)
       const ref = citation && answer.citations[Number(citation[1]) - 1]
       return ref ? (
-        <button className="cite-link" key={i} title={ref.title} onClick={() => open(ref.id)}>
+        <button className="cite-link" key={i} title={ref.title} onClick={() => open(ref.id, ref)}>
           {part}
         </button>
       ) : (

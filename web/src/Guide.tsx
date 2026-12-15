@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowRight,
   ArrowUpRight,
@@ -11,21 +11,28 @@ import {
   Check,
   CircleCheck,
   Copy,
+  LibraryBig,
   RefreshCw,
   SlidersHorizontal,
+  ShieldCheck,
+  ChartNoAxesCombined,
+  Workflow,
 } from 'lucide-react'
-import { api, Dialog, err, type Workspace } from './shared'
+import { api, date, Dialog, err, request, type Workspace } from './shared'
 import { ModelSettings } from './ModelSettings'
 import './guide.css'
 
 const pages = [
   ['intro', '使用指南', BookOpen],
   ['connect', '连接助手', Cable],
-  ['daily', '每日整理', CalendarClock],
+  ['daily', '知识整理', CalendarClock],
   ['model', '问答模型', SlidersHorizontal],
 ] as const
 type Page = (typeof pages)[number][0]
 const shortcuts = [
+  ['review', '智能整理', '看健康度，一键治理或撤销', ShieldCheck],
+  ['tasks', '整理任务', '让 Agent 归纳，跟踪进度', CalendarClock],
+  ['profile', '个人画像', '从原文回看近期知识变化', ChartNoAxesCombined],
   ['memory', '长期记忆', '按项目找回决定与方法', BrainCircuit],
   ['agents', '助手记录', '核对助手提交的建议', Bot],
   ['daily', '每日回顾', '查看最近的变化和复习卡片', CalendarDays],
@@ -39,9 +46,9 @@ const clients = {
     '完全退出并重新打开 Claude Desktop，在「设置 → 开发者」中检查 jarvis，然后新开对话。',
 }
 const levels = {
-  read: ['只读', '可检索、阅读已确认笔记，生成摘要后只在助手里回报。'],
-  suggest: ['可提交建议', '可读取笔记，提交待确认的知识建议和每日总结。'],
-  capture: ['可直接写入', '可读取、提交建议、直接保存和更正助手笔记。仅授权给信任的助手。'],
+  read: ['只读', '可检索、阅读已确认笔记，整理结果仅在助手中展示。'],
+  suggest: ['可提交建议', '可读取笔记，提交待确认的笔记和整理建议。'],
+  capture: ['可直接写入', '可直接保存、更正助手笔记和执行可撤销的本地治理。仅授权给信任的助手。'],
 }
 const labels = {
   configured: '已配置',
@@ -60,9 +67,19 @@ type Client = {
   config_path: string
   detail: string
 }
-type Info = { clients: Client[]; vault: string; dailyPrompt: string }
+type Info = { clients: Client[]; vault: string }
 
-function CopyBlock({ value, label, rows = 2 }: { value: string; label: string; rows?: number }) {
+function CopyBlock({
+  value,
+  label,
+  rows = 2,
+  primary = false,
+}: {
+  value: string
+  label: string
+  rows?: number
+  primary?: boolean
+}) {
   const input = useRef<HTMLTextAreaElement>(null)
   const [notice, set] = useState('')
   async function copy() {
@@ -79,7 +96,12 @@ function CopyBlock({ value, label, rows = 2 }: { value: string; label: string; r
     <div className="gd-copy">
       <div className="gd-line">
         <strong>{label}</strong>
-        <button className="textbtn" onClick={copy} disabled={!value} aria-label={'复制' + label}>
+        <button
+          className={primary ? 'btn primary' : 'textbtn'}
+          onClick={copy}
+          disabled={!value}
+          aria-label={'复制' + label}
+        >
           {notice === '已复制' ? <Check size={14} /> : <Copy size={14} />}
           <span aria-live="polite">{notice || '复制'}</span>
         </button>
@@ -117,7 +139,8 @@ function Intro({
           <strong>检索与问答</strong>按 ⌘ / Ctrl + K 搜索，提问后可对照原文核实答案。
         </li>
         <li>
-          <strong>每天回顾</strong>在 Codex 或 WorkBuddy 中选定模型，定时归纳最近的知识。
+          <strong>整理知识</strong>先用「智能整理」处理明确的问题，再让 Codex 或 WorkBuddy
+          建立导航、按时段总结或重构全库。
         </li>
       </ol>
       <div className="gd-shortcuts">
@@ -134,45 +157,342 @@ function Intro({
   )
 }
 
-function Daily({ info, connect }: { info: Info; connect: () => void }) {
+const modes = [
+  ['incremental', '增量整理', CalendarClock],
+  ['initialize', '初始化建库', LibraryBig],
+  ['rebuild', '全量重构', Workflow],
+] as const
+const descriptions = {
+  incremental: '提炼这段时间内新增或修改的笔记。没有值得沉淀的变化时，助手会跳过写入。',
+  initialize: '首次整理已有知识库时使用。遍历全部可用笔记，按范围建立知识导航草案。',
+  rebuild:
+    '重新梳理全部可用笔记，提出归并、分类和修订建议。导航和归并可收纳为参考，修订正文需要你确认。',
+}
+function beijingDay(daysAgo = 0) {
+  return new Date(Date.now() + (8 - daysAgo * 24) * 3600000).toISOString().slice(0, 10)
+}
+export function initialPlan() {
+  return {
+    mode: 'incremental' as (typeof modes)[number][0],
+    period: '7',
+    amount: '7',
+    unit: 'days',
+    start: beijingDay(6),
+    end: beijingDay(),
+    scope: '',
+    focus: '',
+    autoFile: true,
+    since: '',
+  }
+}
+export type Plan = ReturnType<typeof initialPlan>
+type Preview = {
+  prompt: string
+  eligible: number
+  excluded: number
+  pages: number
+  scopes: number
+  from: string | null
+  until: string
+  breakdown: Record<string, number>
+}
+
+export function validatePlan({ mode, period, amount, unit, start, end }: Plan) {
+  if (mode !== 'incremental') return
+  if (period === 'dates') {
+    if (!start || !end) return '请选择起止日期。'
+    if (start > end) return '结束日期不能早于开始日期。'
+    if (end > beijingDay()) return '结束日期不能晚于北京时间今天。'
+  }
+  if (period === 'custom') {
+    const limit = unit === 'days' ? 3650 : 87600
+    if (!/^\d+$/.test(amount) || Number(amount) < 1 || Number(amount) > limit)
+      return '请输入 1 至 ' + limit + ' 之间的整数。'
+  }
+}
+
+export function windowFor(plan: Plan) {
+  const { mode, period, start, end, amount, unit } = plan
+  const hours =
+    period === 'custom' ? Number(amount) * (unit === 'days' ? 24 : 1) : Number(period) * 24
+  const interval =
+    mode !== 'incremental'
+      ? {}
+      : period === 'dates'
+        ? { start, end }
+        : period === 'since'
+          ? { since: plan.since }
+          : { hours }
+  return { mode, ...interval, scope: plan.scope.trim() || undefined }
+}
+
+function OrganizePreview({ plan }: { plan: Plan }) {
+  const { mode, period, start, end } = plan
+  const [result, show] = useState<Preview>()
+  const [error, fail] = useState('')
+  const [retry, reload] = useState(0)
+  const fixed = period === 'dates'
+  const invalid = validatePlan(plan)
+
+  useEffect(() => {
+    if (invalid) return
+    const controller = new AbortController()
+    const timer = setTimeout(async () => {
+      try {
+        const response = await request(
+          'organize/preview',
+          {
+            ...windowFor(plan),
+            auto_file: plan.autoFile,
+            focus: plan.focus.trim() || undefined,
+          },
+          'POST',
+          controller.signal,
+        )
+        const data: Preview = await response.json()
+        if (!controller.signal.aborted) show(data)
+      } catch (e) {
+        if (!controller.signal.aborted) fail(err(e))
+      }
+    }, 220)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [plan, retry])
+
+  if (invalid || error)
+    return (
+      <div className="warn" role="alert">
+        {invalid || error}
+        {error && (
+          <button
+            className="textbtn"
+            onClick={() => {
+              fail('')
+              reload(retry + 1)
+            }}
+          >
+            <RefreshCw size={14} /> 重试
+          </button>
+        )}
+      </div>
+    )
+
   return (
-    <div className="gd-panel">
-      <h2>让常用助手每天整理一次</h2>
-      <p>
-        每日回顾用本地规则统计变化、安排复习。定时总结由助手端选定的模型生成，与 Jarvis
-        问答模型分开设置。
-      </p>
-      <div className="gd-line">
-        <h3>选择一个客户端，避免重复运行</h3>
-        <button className="textbtn" onClick={connect}>
-          检查连接 <ArrowRight size={15} />
-        </button>
+    <div className="gd-preview">
+      <div role="status">
+        {!result ? (
+          '正在本机预览…'
+        ) : (
+          <>
+            <strong>{result.eligible} 篇可整理</strong>
+            {result.eligible > 0 && (
+              <span>
+                {result.scopes} 个范围 · 分 {result.pages} 批
+              </span>
+            )}
+            {result.excluded > 0 && (
+              <details>
+                <summary>排除 {result.excluded} 篇</summary>
+                {Object.entries(result.breakdown)
+                  .filter(([, count]) => count)
+                  .map(([why, count]) => (
+                    <span key={why}>
+                      {why} {count} 篇
+                    </span>
+                  ))}
+              </details>
+            )}
+          </>
+        )}
       </div>
-      <div className="gd-routes">
-        <div>
-          <strong>Codex</strong>
-          <p>桌面端打开「定时任务 / Scheduled」，选择本地项目，添加每日任务并选择模型和推理强度。</p>
-        </div>
-        <div>
-          <strong>WorkBuddy</strong>
-          <p>
-            打开「定时任务 → 新建」，使用本地任务。在提示词下方选择模型，设置工作空间和每日执行时间。
-          </p>
-        </div>
-      </div>
-      <CopyBlock label="定时任务提示词" value={info.dailyPrompt} rows={6} />
-      <p>
-        粘贴提示词，先手动试跑一次。定时执行时请保持电脑与客户端运行。模板读取最近 24
-        小时已确认的变更，最多 30 条。助手可能将摘录发送给所选模型服务商。
-      </p>
-      <div className="gd-hint">
-        只读权限下，结果留在助手中。要在「助手记录」中审核每日总结，连接时请选择「可提交建议」或「可直接写入」。复制模板不会创建任务。
-      </div>
+      {result && (
+        <small>
+          {mode !== 'incremental'
+            ? '不限制时间'
+            : fixed
+              ? start + ' 至 ' + end + '（含首尾两天）'
+              : date(result.from || '') + ' 至 ' + date(result.until)}{' '}
+          · 北京时间
+          {result.eligible === 0 && ' · 暂无匹配笔记，仍可复制提示词'}
+        </small>
+      )}
+      <CopyBlock primary label="整理提示词" value={result?.prompt || ''} rows={4} />
     </div>
   )
 }
 
-function Setup({ db, daily, connect }: { db: Workspace; daily: boolean; connect: () => void }) {
+export function Organize({
+  db,
+  plan,
+  change,
+  connect,
+  children,
+  checkpoint,
+}: {
+  children?: ReactNode
+  checkpoint?: string
+  db: Workspace
+  plan: Plan
+  change: (fields: Partial<Plan>) => void
+  connect: () => void
+}) {
+  const { mode, period } = plan
+  const incremental = mode === 'incremental'
+  const scopes = Array.from(new Set(db.notes.map((n) => n.scope))).sort()
+  return (
+    <div className="gd-panel gd-organize">
+      <div className="gd-line">
+        <h2>{children ? '整理范围与方式' : '让助手整理知识库'}</h2>
+        <button className="textbtn" onClick={connect}>
+          {children ? '模型设置' : '检查连接'} <ArrowRight size={15} />
+        </button>
+      </div>
+      <div className="gd-modes" role="group" aria-label="整理方式">
+        {modes.map(([id, label, Icon]) => (
+          <button key={id} aria-pressed={id === mode} onClick={() => change({ mode: id })}>
+            <Icon />
+            {label}
+          </button>
+        ))}
+      </div>
+      <p>{descriptions[mode]}</p>
+      <div className="gd-fields">
+        {incremental && (
+          <label>
+            整理时段
+            <select value={period} onChange={(e) => change({ period: e.target.value })}>
+              {checkpoint && <option value="since">从上次完成处补漏</option>}
+              <option value="1">近 1 天</option>
+              <option value="7">近 7 天</option>
+              <option value="30">近 30 天</option>
+              <option value="custom">自定义时长</option>
+              <option value="dates">指定日期</option>
+            </select>
+          </label>
+        )}
+        <label>
+          整理范围
+          <input
+            list={children ? 'task-scopes' : 'gd-scopes'}
+            placeholder="留空为全部范围"
+            value={plan.scope}
+            maxLength={120}
+            onChange={(e) => change({ scope: e.target.value })}
+          />
+          <datalist id={children ? 'task-scopes' : 'gd-scopes'}>
+            {scopes.map((scope) => (
+              <option key={scope} value={scope} />
+            ))}
+          </datalist>
+        </label>
+      </div>
+      {incremental && period === 'custom' && (
+        <div className="gd-fields">
+          <label>
+            最近
+            <input
+              type="number"
+              aria-label="自定义时长"
+              min={1}
+              max={plan.unit === 'days' ? 3650 : 87600}
+              step={1}
+              value={plan.amount}
+              onChange={(e) => change({ amount: e.target.value })}
+            />
+          </label>
+          <label>
+            时长单位
+            <select value={plan.unit} onChange={(e) => change({ unit: e.target.value })}>
+              <option value="days">天</option>
+              <option value="hours">小时</option>
+            </select>
+          </label>
+        </div>
+      )}
+      {incremental && period === 'dates' && (
+        <div className="gd-fields">
+          <label>
+            开始日期
+            <input
+              type="date"
+              max={beijingDay()}
+              value={plan.start}
+              onChange={(e) => change({ start: e.target.value })}
+            />
+          </label>
+          <label>
+            结束日期
+            <input
+              type="date"
+              max={beijingDay()}
+              value={plan.end}
+              onChange={(e) => change({ end: e.target.value })}
+            />
+          </label>
+        </div>
+      )}
+      <label>
+        整理要求 <small>可选</small>
+        <textarea
+          rows={2}
+          value={plan.focus}
+          maxLength={600}
+          placeholder="例如，优先整理代码排障经验，保留根因、修复方法和测试依据。"
+          onChange={(e) => change({ focus: e.target.value })}
+        />
+      </label>
+      {children || (
+        <>
+          <label className="gd-file">
+            <input
+              type="checkbox"
+              checked={plan.autoFile}
+              onChange={(e) => change({ autoFile: e.target.checked })}
+            />
+            允许助手自动收纳本次新建议（需可直接写入权限）
+          </label>
+          <OrganizePreview key={JSON.stringify(plan)} plan={plan} />
+          <p>
+            {incremental && period !== 'dates'
+              ? '每次运行时重新计算最近时段。复制后，在 Codex 或 WorkBuddy 单独设置执行频率和模型。'
+              : '复制到已连接的助手中执行一次即可。复制提示词不会创建定时任务。'}
+          </p>
+          <small>
+            {db.demo && '此处预览的是演示库。'}
+            助手会读取它所连接的知识库，笔记摘录可能发送给所选模型服务商。只读助手仅展示结果。
+          </small>
+          <details className="gd-manual">
+            <summary>如何在 Codex 或 WorkBuddy 中执行？</summary>
+            <div className="gd-routes">
+              <div>
+                <strong>Codex</strong>
+                <p>
+                  直接粘贴到对话试跑。定期整理时，在桌面端「定时任务 /
+                  Scheduled」选择本地项目、执行时间和模型。
+                </p>
+              </div>
+              <div>
+                <strong>WorkBuddy</strong>
+                <p>
+                  可直接发给助手，或打开「定时任务 →
+                  新建」，选择本地任务，设置工作空间、时间和模型。
+                </p>
+              </div>
+            </div>
+            <p>
+              例如每周五执行一次，整理最近 7 天。只在一个客户端排期，运行时保持电脑与客户端开启。
+            </p>
+            <p>连接权限选择「可提交建议」或「可直接写入」后，可在「助手记录」逐项审核。</p>
+          </details>
+        </>
+      )}
+    </div>
+  )
+}
+
+function Setup({ db }: { db: Workspace }) {
   const enabled = db.connectionsEnabled && !db.readOnly && !db.demo
   const [id, choose] = useState<Client['id']>('codex')
   const [level, access] = useState<Level>('read')
@@ -223,7 +543,6 @@ function Setup({ db, daily, connect }: { db: Workspace; daily: boolean; connect:
     ) : (
       <div className="empty">正在读取助手配置…</div>
     )
-  if (daily) return <Daily info={info} connect={connect} />
   const selected = info.clients.find((c) => c.id === id)
   if (!selected) return <div className="warn">未找到助手配置。{retryButton}</div>
   const registered = selected.state === 'configured'
@@ -420,6 +739,7 @@ export function Guide({
   initial?: Page
 }) {
   const [page, go] = useState<Page>(initial)
+  const [plan, edit] = useState(initialPlan)
   return (
     <Dialog title="Jarvis" classes="guide" close={close}>
       <div className="gd-tabs" role="group" aria-label="Jarvis 指南">
@@ -440,8 +760,15 @@ export function Guide({
           <Intro version={db.version} go={go} close={close} />
         ) : page === 'model' ? (
           <ModelSettings db={db} />
+        ) : page === 'daily' ? (
+          <Organize
+            db={db}
+            plan={plan}
+            change={(fields) => edit({ ...plan, ...fields })}
+            connect={() => go('connect')}
+          />
         ) : (
-          <Setup db={db} daily={page === 'daily'} connect={() => go('connect')} />
+          <Setup db={db} />
         )}
       </div>
     </Dialog>

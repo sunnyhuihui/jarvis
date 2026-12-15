@@ -27,6 +27,7 @@ import {
   type Full,
   type Open,
 } from './shared'
+import { Growth } from './Growth'
 import { Body } from './panels'
 import './memory.css'
 
@@ -277,21 +278,23 @@ export function Daily({ db, open, tell, setup }: Props & { tell: Toast; setup: (
         <section className="summary-list">
           <header>
             <CalendarClock />
-            <h2>助手小结</h2>
+            <h2>整理记录</h2>
             <button className="textbtn push" onClick={setup}>
-              设置每日整理 <ArrowRight size={15} />
+              设置知识整理 <ArrowRight size={15} />
             </button>
           </header>
           {get(data.summaries).map((n) => (
             <button className="memory-row" key={n.id} onClick={() => open(n.id)}>
               <Dot id={n.category} />
               <strong>{n.title}</strong>
-              <small>{n.status === 'needs-review' ? '待核实' : '已入库'}</small>
+              <small>
+                {n.filed ? '已收纳' : n.status === 'needs-review' ? '待核实' : '已入库'}
+              </small>
               <ChevronRight />
             </button>
           ))}
           {!data.summaries.length && (
-            <p>在 Codex 或 WorkBuddy 选好模型和时间，最近的小结会显示在这里，等你核实。</p>
+            <p>可先让助手建立知识导航，再按周整理新增笔记。助手提交的小结和重构建议会显示在这里。</p>
           )}
         </section>
         <div className="memory-grid review-area">
@@ -385,6 +388,7 @@ function brief(text: string) {
 
 export function Profile({ db, open, create }: Props & { create: () => void }) {
   const { data, error, status } = useReport<ProfileData>('profile', db)
+  const [growth, trend] = useState(false)
   const [tag, filter] = useState<string>()
   const topics = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -401,88 +405,115 @@ export function Profile({ db, open, create }: Props & { create: () => void }) {
   return (
     <div className="scroll">
       <div className="memory profile">
-        <div className="profile-title">
-          <div>
-            <h2>关于我</h2>
-            <p>这里收录你明确记录的事实、偏好和背景。打开原笔记可以更正内容或查看历史。</p>
-          </div>
-          {!db.readOnly && (
-            <button className="btn" onClick={create}>
-              <Plus />
-              添加个人记录
-            </button>
-          )}
+        <div className="switch profile-tabs">
+          <button
+            className={!growth ? 'on' : ''}
+            aria-pressed={!growth}
+            onClick={() => trend(false)}
+          >
+            <ScanFace size={15} />
+            个人档案
+          </button>
+          <button className={growth ? 'on' : ''} aria-pressed={growth} onClick={() => trend(true)}>
+            <TrendingUp size={15} />
+            知识变化
+          </button>
         </div>
-        <div className="memory-grid">
-          <div>
-            {groups.map(([label, ids]) =>
-              label === '个人事实' || ids.length ? (
-                <section className="facts" key={label}>
-                  <header>
-                    <ScanFace />
-                    <h2>{label}</h2>
-                    <small className="push">{ids.length} 条</small>
-                  </header>
-                  {get(ids).map((n) => (
-                    <button className="fact" key={n.id} onClick={() => open(n.id)}>
-                      <div>
-                        <strong>{n.title}</strong>
-                        <ChevronRight className="push" />
-                      </div>
-                      <p>{brief(n.excerpt)}</p>
-                      <small>
-                        {n.scope === 'global' ? '全局' : n.scope} · {date(n.modified).slice(0, 10)} 更新
-                      </small>
-                    </button>
-                  ))}
-                  {!ids.length && (
-                    <p className="memory-hint">
-                      还没有确认的单值事实。你可以记录「默认编辑器」或「常用时区」，以后随时更新。
-                    </p>
-                  )}
-                </section>
-              ) : null,
-            )}
-          </div>
-          <section className="themes">
-            <header>
-              <TrendingUp />
-              <h2>常写的主题</h2>
-            </header>
-            <p className="memory-hint">按个人陈述中的标签统计，点击查看笔记。记录次数仅代表写作频率。</p>
-            {data.interests.map((t) => (
-              <button
-                key={t.tag}
-                aria-pressed={selected === t}
-                onClick={() => filter(t === selected ? undefined : t.tag)}
-              >
-                <span>#{t.tag}</span>
-                <small>{t.count} 篇</small>
-                <i style={{ width: (100 * t.count) / data.interests[0].count + '%' }} />
-              </button>
-            ))}
-            {!data.interests.length && (
-              <p className="memory-hint">至少两篇笔记使用相同的标签后，主题会出现在这里。</p>
-            )}
-            {selected && (
-              <div className="theme-notes" ref={topics}>
+        {growth ? (
+          <Growth db={db} open={open} />
+        ) : (
+          <>
+            <div className="profile-title">
+              <div>
+                <h2>关于我</h2>
+                <p>这里收录你明确记录的事实、偏好和背景。打开原笔记可以更正内容或查看历史。</p>
+              </div>
+              {!db.readOnly && (
+                <button className="btn" onClick={create}>
+                  <Plus />
+                  添加个人记录
+                </button>
+              )}
+            </div>
+            <div className="memory-grid">
+              <div>
+                {groups.map(([label, ids]) =>
+                  label === '个人事实' || ids.length ? (
+                    <section className="facts" key={label}>
+                      <header>
+                        <ScanFace />
+                        <h2>{label}</h2>
+                        <small className="push">{ids.length} 条</small>
+                      </header>
+                      {get(ids).map((n) => (
+                        <button className="fact" key={n.id} onClick={() => open(n.id)}>
+                          <div>
+                            <strong>{n.title}</strong>
+                            <ChevronRight className="push" />
+                          </div>
+                          <p>{brief(n.excerpt)}</p>
+                          <small>
+                            {n.scope === 'global' ? '全局' : n.scope} ·{' '}
+                            {date(n.modified).slice(0, 10)} 更新
+                          </small>
+                        </button>
+                      ))}
+                      {!ids.length && (
+                        <p className="memory-hint">
+                          还没有确认的单值事实。你可以记录「默认编辑器」或「常用时区」，以后随时更新。
+                        </p>
+                      )}
+                    </section>
+                  ) : null,
+                )}
+              </div>
+              <section className="themes">
                 <header>
-                  <strong>#{selected.tag}</strong>
-                  <button aria-label="关闭主题" className="icon push" onClick={() => filter(undefined)}>
-                    <X />
-                  </button>
+                  <TrendingUp />
+                  <h2>常写的主题</h2>
                 </header>
-                {get(selected.ids).map((n) => (
-                  <button key={n.id} className="memory-row" onClick={() => open(n.id)}>
-                    <Dot id={n.category} />
-                    <strong>{n.title}</strong>
-                    <ArrowUpRight className="push" />
+                <p className="memory-hint">
+                  按个人陈述中的标签统计，点击查看笔记。记录次数仅代表写作频率。
+                </p>
+                {data.interests.map((t) => (
+                  <button
+                    key={t.tag}
+                    aria-pressed={selected === t}
+                    onClick={() => filter(t === selected ? undefined : t.tag)}
+                  >
+                    <span>#{t.tag}</span>
+                    <small>{t.count} 篇</small>
+                    <i style={{ width: (100 * t.count) / data.interests[0].count + '%' }} />
                   </button>
                 ))}
-              </div>
-            )}
-          </section>
-        </div>
+                {!data.interests.length && (
+                  <p className="memory-hint">至少两篇笔记使用相同的标签后，主题会出现在这里。</p>
+                )}
+                {selected && (
+                  <div className="theme-notes" ref={topics}>
+                    <header>
+                      <strong>#{selected.tag}</strong>
+                      <button
+                        aria-label="关闭主题"
+                        className="icon push"
+                        onClick={() => filter(undefined)}
+                      >
+                        <X />
+                      </button>
+                    </header>
+                    {get(selected.ids).map((n) => (
+                      <button key={n.id} className="memory-row" onClick={() => open(n.id)}>
+                        <Dot id={n.category} />
+                        <strong>{n.title}</strong>
+                        <ArrowUpRight className="push" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </div>
+          </>
+        )}
       </div>
     </div>
   )

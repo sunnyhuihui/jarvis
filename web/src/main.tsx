@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   CircleHelp,
   CalendarDays,
+  ListChecks,
   History,
   Bot,
   Fingerprint,
@@ -15,7 +16,6 @@ import {
   FileText,
   Files,
   FolderOpen,
-  GitCompareArrows,
   HardDrive,
   Inbox,
   Menu,
@@ -49,14 +49,19 @@ import {
   type Note,
   type Cat,
   type Open,
+  type Anchor,
   type Result,
   type Issue,
   type Full,
 } from './shared'
-import { Lookup, Editor, Reader, Compare } from './panels'
+import { Editor, Reader, Compare } from './panels'
+import { Lookup } from './Passages'
 import './style.css'
 import { Timeline } from './Timeline'
+import { ImportPanel, importDefaults } from './Import'
 import { Guide } from './Guide'
+import { Tasks } from './Tasks'
+import { Governance } from './Governance'
 import { Agents } from './Agents'
 import { Daily, Profile } from './Memory'
 import { LongTerm } from './LongTerm'
@@ -71,6 +76,7 @@ const pages = {
   starred: ['我的收藏', Star],
   sources: ['资料库', FolderOpen],
   review: ['智能整理', Sparkles],
+  tasks: ['整理任务', ListChecks],
   agents: ['助手记录', Bot],
   memory: ['长期记忆', BrainCircuit],
   timeline: ['时间线', History],
@@ -81,7 +87,7 @@ const pages = {
 type Page = keyof typeof pages | Cat
 type Modal =
   | { type: 'editor'; note?: Full; source?: Full; newFact?: boolean }
-  | { type: 'reader'; id: string }
+  | { type: 'reader'; id: string; anchor?: Anchor }
   | { type: 'search' }
   | { type: 'guide'; initial?: 'intro' | 'connect' | 'daily' | 'model' }
   | { type: 'settings' | 'help' | 'upload' }
@@ -134,12 +140,14 @@ function App() {
   const [full, focus] = useState(false)
   const [menu, toggle] = useState(false)
   const [drag, highlight] = useState(false)
+  const [options, chooseOptions] = useState(importDefaults)
   const [uploads, files] = useState<FileItem[]>([])
+  const [taskScope, targetTasks] = useState('')
   const [analyzing, analyze] = useState(false)
   const [busy, setBusy] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const token = useRef(0)
-  const open: Open = (id) => set({ type: 'reader', id })
+  const open: Open = (id, anchor) => set({ type: 'reader', id, anchor })
   const close = () => {
     if (guideFromLocation()) window.history.replaceState(null, '', '#' + page)
     set(undefined)
@@ -164,11 +172,11 @@ function App() {
     async function poll() {
       if (document.hidden || !db) return
       try {
-        const next = await api<Record<string, string>>('changes')
+        const next = await api<Record<string, string>>('changes?view=true')
         if (
-          db.watch ||
           error ||
-          Object.keys(next).length !== db.notes.length ||
+          next.__governance !== db.governanceVersion ||
+          Object.keys(next).length - 1 !== db.notes.length ||
           db.notes.some((n) => next[n.id] !== n.sha256)
         )
           await refresh()
@@ -223,7 +231,7 @@ function App() {
     )
   const { notes, edges, issues, waiting, readOnly } = db
   const readonly = readOnly || !!error
-  const count = issues.length + waiting.length + db.warnings.length
+  const count = issues.length + waiting.length + db.warnings.length + db.verificationDue
   const current = live.find((n) => n.id === center)
   const title = current
     ? '局部图谱'
@@ -240,10 +248,16 @@ function App() {
   const nav = (id: keyof typeof pages) => {
     const [text, Icon] = pages[id]
     return (
-      <button className={'nav ' + (page === id ? 'current' : '')} key={id} onClick={() => navigate(id)}>
+      <button
+        className={'nav ' + (page === id ? 'current' : '')}
+        key={id}
+        onClick={() => navigate(id)}
+      >
         <Icon />
         {text}
-        {id === 'review' && !!count && <span className="badge">{count}</span>}
+        {id === 'review' && !!count && (
+          <span className="review-indicator" title="有可处理的建议或文件告警" />
+        )}
       </button>
     )
   }
@@ -267,10 +281,28 @@ function App() {
       files([...rows])
       try {
         if (f.size > 20 * 1024 * 1024) throw Error('文件超过 20 MiB')
-        const { note, action } = await api<Result>('import?filename=' + encodeURIComponent(f.name), f)
+        const params = new URLSearchParams({
+          filename: f.name,
+          ocr: String(options.ocr && db?.media.ocr),
+          article: String(options.article),
+          indexed: String(options.indexed),
+        })
+        const { note, action, warning } = await api<Result>('import?' + params, f)
         rows[i] = {
           name: f.name,
-          status: action === 'duplicate' ? '已存在' : action === 'repaired' ? '已补回原件' : '已导入',
+          status:
+            warning ||
+            (action === 'duplicate'
+              ? '已存在'
+              : action === 'repaired'
+                ? '已补回原件'
+                : note.recognition === 'voice'
+                  ? '已转写'
+                  : note.recognition?.includes('ocr')
+                    ? '已识别文字'
+                    : note.indexed
+                      ? '已提取原句'
+                      : '已导入'),
           id: note.id,
         }
       } catch (e) {
@@ -312,7 +344,6 @@ function App() {
     set({ type: 'upload' })
   }
   const create = () => set({ type: 'editor' })
-  const byId = new Map(notes.map((n) => [n.id, n]))
   const settings = () => set({ type: 'guide', initial: 'model' })
   function begin(draft = '', send = false) {
     if (chat.busy || chat.loading) return
@@ -354,7 +385,7 @@ function App() {
             }}
           >
             <img alt="" src="/jarvis.svg" />
-            Jarvis
+            Jarvis <small>v{db.version}</small>
           </button>
           <button
             title="收起侧边栏"
@@ -383,6 +414,7 @@ function App() {
               'memory',
               'agents',
               'review',
+              'tasks',
               'daily',
               'timeline',
               'profile',
@@ -447,17 +479,20 @@ function App() {
             ) : page === 'chats' ? (
               '保存在本机'
             ) : page === 'review' ? (
-              count + ' 项待处理'
+              '本机检查与助手协作'
+            ) : page === 'tasks' ? (
+              '助手与执行记录'
             ) : page === 'memory' ? (
               '按范围召回已确认的知识'
             ) : page === 'agents' ? (
-              notes.filter((n) => n.agent && n.status === 'needs-review').length + ' 条待确认'
+              notes.filter((n) => n.agent && n.status === 'needs-review' && !n.filed).length +
+              ' 条待确认'
             ) : page === 'timeline' ? (
               '记录与决策'
             ) : page === 'daily' ? (
               '北京时间'
             ) : page === 'profile' ? (
-              '来自你的个人陈述'
+              '个人档案与知识变化'
             ) : (
               listing.length + ' 条'
             )}
@@ -577,60 +612,29 @@ function App() {
             />
           ) : page === 'profile' ? (
             <Profile db={db} open={open} create={() => set({ type: 'editor', newFact: true })} />
+          ) : page === 'tasks' ? (
+            <Tasks
+              db={db}
+              open={open}
+              refresh={refresh}
+              scope={taskScope}
+              setScope={targetTasks}
+              settings={settings}
+              connect={() => set({ type: 'guide', initial: 'connect' })}
+              review={() => navigate('review')}
+            />
           ) : page === 'review' ? (
-            <div className="scroll">
-              <div className="sheet">
-                {db.model && (
-                  <div className="model-review">
-                    <span>将最多 8 对候选原句交给本机模型核对，结果仅供参考。</span>
-                    <button className="btn" onClick={checkWithModel} disabled={analyzing}>
-                      <Sparkles />
-                      {analyzing ? '核对中…' : '检查潜在冲突'}
-                    </button>
-                  </div>
-                )}
-                {!count && (
-                  <div className="empty">
-                    <CheckCircle2 />
-                    所有内容已核对
-                  </div>
-                )}
-                {db.warnings.map((w) => (
-                  <div className="warn" key={w}>
-                    {w}
-                  </div>
-                ))}
-                {!!issues.length && (
-                  <>
-                    <h2>需要核对的笔记</h2>
-                    <p>打开两条笔记比较来源与时间，选择保留哪一条。被替代的笔记可以在归档中找回。</p>
-                    {issues.map((p) => (
-                      <button
-                        key={p.left + p.right}
-                        className="pair"
-                        onClick={() => set({ type: 'compare', issue: p })}
-                      >
-                        <GitCompareArrows />
-                        <div>
-                          <strong>
-                            {byId.get(p.left)?.title} · {byId.get(p.right)?.title}
-                          </strong>
-                          <small>{p.reason}</small>
-                        </div>
-                        <ChevronRight className="push" />
-                      </button>
-                    ))}
-                  </>
-                )}
-                {!!waiting.length && (
-                  <>
-                    <h2>待核实与提炼</h2>
-                    <p>核对正文后，确认笔记或从资料中提炼知识。原件将始终保留。</p>
-                    <Rows notes={waiting.map((id) => byId.get(id)!)} open={open} />
-                  </>
-                )}
-              </div>
-            </div>
+            <Governance
+              db={db}
+              refresh={refresh}
+              open={open}
+              compare={(issue) => set({ type: 'compare', issue })}
+              check={checkWithModel}
+              analyzing={analyzing}
+              scope={taskScope}
+              choose={targetTasks}
+              setup={() => navigate('tasks')}
+            />
           ) : (
             <Library key={page} notes={listing} open={open} archive={page === 'archive'} />
           )}
@@ -669,33 +673,45 @@ function App() {
       />
       {modal?.type === 'upload' && (
         <Dialog title="导入资料" close={close}>
-          <button className="drop-target" onClick={() => input.current?.click()} disabled={busy}>
-            <CloudUpload size={32} />
-            <strong>{busy ? '正在本地处理…' : '拖放文件，或点击选择'}</strong>
-            <small>PDF、Office、Markdown、代码、图片等 · 每个文件不超过 20 MiB</small>
-          </button>
-          <p>本地保存原件、提取正文和摘要。同一文件自动去重。核对后可提炼为正式笔记。</p>
-          <div className="imports">
-            {uploads.map((u, i) => (
-              <button key={i} disabled={!u.id} onClick={() => open(u.id!)}>
-                {u.error ? <AlertTriangle /> : u.id ? <CheckCircle2 /> : <FileText />}
-                <span>{u.name}</span>
-                <small className={u.error ? 'bad' : ''}>{u.status}</small>
-                {u.id && <ArrowUpRight />}
-              </button>
-            ))}
-          </div>
-          {!!uploads.length && !busy && (
-            <footer>
-              <button className="btn" onClick={() => navigate('sources')}>
-                打开资料库
-              </button>
-            </footer>
-          )}
+          <ImportPanel
+            db={db}
+            options={options}
+            change={chooseOptions}
+            after={after}
+            busy={busy}
+            footer={
+              !!uploads.length &&
+              !busy && (
+                <footer>
+                  <button className="btn" onClick={() => navigate('sources')}>
+                    打开资料库
+                  </button>
+                </footer>
+              )
+            }
+          >
+            <button className="drop-target" onClick={() => input.current?.click()} disabled={busy}>
+              <CloudUpload size={32} />
+              <strong>{busy ? '正在本地处理…' : '拖放文件，或点击选择'}</strong>
+              <small>PDF、Office、文本、代码、图片、录音等 · 每个文件不超过 20 MiB</small>
+            </button>
+            <p>本地保存原件、提取正文和摘要。同一文件自动去重。核对后可提炼为正式笔记。</p>
+            <div className="imports">
+              {uploads.map((u, i) => (
+                <button key={i} disabled={!u.id} onClick={() => open(u.id!)}>
+                  {u.error ? <AlertTriangle /> : u.id ? <CheckCircle2 /> : <FileText />}
+                  <span>{u.name}</span>
+                  <small className={u.error ? 'bad' : ''}>{u.status}</small>
+                  {u.id && <ArrowUpRight />}
+                </button>
+              ))}
+            </div>
+          </ImportPanel>
         </Dialog>
       )}
       {modal?.type === 'reader' && (
         <Reader
+          anchor={modal.anchor}
           graph={(id) => {
             navigate('graph')
             locate(id)
@@ -721,7 +737,9 @@ function App() {
           category={page in categories ? (page as Cat) : undefined}
         />
       )}
-      {modal?.type === 'search' && <Lookup db={db} ask={(q) => begin(q)} open={open} close={close} />}
+      {modal?.type === 'search' && (
+        <Lookup db={db} ask={(q) => begin(q)} open={open} close={close} />
+      )}
       {modal?.type === 'compare' && (
         <Compare db={db} issue={modal.issue} after={after} close={close} open={open} />
       )}
@@ -750,7 +768,7 @@ function App() {
               问答模型
             </button>
             <button className="btn" onClick={() => set({ type: 'guide', initial: 'daily' })}>
-              每日整理
+              知识整理
             </button>
           </div>
           <p>
