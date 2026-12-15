@@ -16,11 +16,13 @@ from uuid import uuid4
 
 import yaml
 
+from . import ledger
+
 LAYERS = ("01-inbox", "02-memory", "03-knowledge", "04-playbooks", "05-projects")
 ORIGINALS = Path("90-sources/originals")
 REVISIONS = Path("99-archive/revisions")
 STABLE = {"id", "created", "permalink", "path", "sha256"}
-VIRTUAL = {"path", "sha256", "body", "needs_metadata"}
+VIRTUAL = {"path", "sha256", "body", "needs_metadata", *ledger.VIEWS}
 REVISION = {"original_id", "original_path", "original_status", "recorded_at"}
 REQUIRED = {
     "id",
@@ -117,6 +119,8 @@ def _parse(text, relative, mtime):
         for key in ("tags", "aliases"):
             if isinstance(meta.get(key), list):
                 meta[key] = [str(x) if isinstance(x, (int, float, date)) else x for x in meta[key]]
+        for key in ledger.VIEWS:
+            meta.pop(key, None)
         json.dumps(meta, allow_nan=False)
         body = text[match.end() :]
     if meta.get("type") == "index":
@@ -176,6 +180,41 @@ def _atomic_write(path, data, *, expected=None):
             os.replace(name, path)
     finally:
         Path(name).unlink(missing_ok=True)
+
+
+def _restore_fields(current, snapshot):
+    restored = {k: v for k, v in snapshot.items() if k not in REVISION}
+    restored.update({k: current[k] for k in STABLE})
+    restored["status"] = snapshot.get("original_status", current["status"])
+    return restored
+
+
+def _layouts(old):
+    yield old
+    order = (
+        "id",
+        "type",
+        "scope",
+        "status",
+        "tags",
+        "aliases",
+        "evidence",
+        "sources",
+        "permalink",
+        "created",
+        "modified",
+    )
+    yield {**{k: old[k] for k in order if k in old}, **old}
+    for field in ("permalink", "as_of"):
+        if field not in old:
+            continue
+        variant = {}
+        for k, v in old.items():
+            if k not in ("tags", "aliases"):
+                variant[k] = v
+            if k == field:
+                variant.update(tags=old["tags"], aliases=old["aliases"])
+        yield variant
 
 
 class Store:
@@ -283,6 +322,12 @@ class Store:
                 else:
                     unique.append(note)
             self.check_root()
+            try:
+                log, self.governance_version = ledger.load(self)
+                ledger.project(log, unique)
+            except (ValueError, OSError):
+                self.governance_version = None
+                self.warnings.append("治理记录不可用，已显示原始笔记，请检查 .jarvis/governance.json")
             return unique
 
     def get(self, id: str) -> dict:
@@ -349,12 +394,12 @@ class Store:
             old = self.get(id)
             return self._replace(old, expected, {**old, **changes})
 
-    def _replace(self, old, expected, note):
+    def _replace(self, old, expected, note, *, stamp=None):
         if not expected or old["sha256"] != expected:
             raise Conflict("笔记已经变化，请重新读取后再保存")
         if note == old:
             return old
-        note["modified"] = _now()
+        note["modified"] = stamp or _now()
         if note.get("fact_key"):
             self._check_fact(note, self.all())
         data = _encode(note)
@@ -384,23 +429,60 @@ class Store:
     def history(self, id: str) -> list[dict]:
         with self._lock:
             self.get(id)
+            return self._revisions(id)
+
+    def _revisions(self, id: str, limit=None):
+        with self._lock:
             directory = self._path(REVISIONS / id)
             results = []
-            for path in sorted(directory.glob("*.md"), reverse=True):
+            for path in sorted(directory.glob("*.md"), reverse=True)[:limit]:
                 snapshot = self._read(self._path(path.relative_to(self.root)))
                 if snapshot and snapshot.get("original_id") == id and snapshot["status"] == "superseded":
                     results.append(snapshot)
             return results
+
+    def evidence_version(self, current, digest):
+        """Return only a revision that reproduces the full historical file hash.
+
+        The legacy parser put tags and aliases first. Try only known serialization
+        orders. A missing or unprovable version is never used as the evidence.
+        """
+        try:
+            for snapshot in self._revisions(current["id"], limit=24):
+                old = _restore_fields(current, snapshot)
+                if any(sha256(_encode(v)).hexdigest() == digest for v in _layouts(old)):
+                    return {**old, "sha256": digest}
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+        return None
+
+    def same_evidence(self, current, digest):
+        ignore = {
+            "category",
+            "starred",
+            "modified",
+            "last_editor",
+            "applied_proposal",
+            "memory_mode",
+            "memory_checked_at",
+            "memory_checked_key",
+            "review_after",
+            "reviewed_pairs",
+            *VIRTUAL,
+        } - {"body"}
+
+        def evidence(n):
+            return {k: v for k, v in n.items() if k not in ignore}
+
+        previous = self.evidence_version(current, digest)
+        return previous is not None and evidence(previous) == evidence(current)
 
     def restore(self, id: str, expected: str, revision_id: str) -> dict:
         with self.transaction():
             current = self.get(id)
             for snapshot in self.history(id):
                 if snapshot["id"] == revision_id:
-                    restored = {k: v for k, v in snapshot.items() if k not in REVISION}
-                    restored.update({k: current[k] for k in STABLE})
-                    # Older vaults did not record the pre-edit status.
-                    restored["status"] = snapshot.get("original_status", current["status"])
+                    restored = _restore_fields(current, snapshot)
                     return self._replace(current, expected, restored)
             raise KeyError(revision_id)
 

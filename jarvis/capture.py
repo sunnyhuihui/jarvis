@@ -204,6 +204,8 @@ def capture(store: Store, agent: Agent, item: Memory, *, confirmed=False) -> dic
                     continue
                 if not confirmed:
                     return _receipt(store, old, "duplicate")
+                if old.get("organize_key"):
+                    raise Conflict("请在整理建议中核对原文后再应用")
                 changes = {
                     "agent": agent,
                     "status": "active",

@@ -33,6 +33,7 @@ def _eligible(note):
     return (
         note.get("status") == "active"
         and note.get("type") not in {"source", "index"}
+        and not note.get("duplicate_of")
         and (not path or path.split("/", 1)[0] in LAYERS)
     )
 
@@ -96,7 +97,12 @@ def daily(store: Store, day: date | None = None) -> dict:
     records = store.all()
     notes = {n["id"]: n for n in records if _eligible(n)}
     summaries = sorted(
-        (n for n in records if n.get("digest_day") and n["status"] in ("active", "needs-review")),
+        (
+            n
+            for n in records
+            if (n.get("digest_day") or n.get("organize_key"))
+            and n["status"] in ("active", "needs-review")
+        ),
         key=lambda n: n["created"],
         reverse=True,
     )

@@ -46,7 +46,7 @@ def parser():
         "--access",
         choices=("read", "suggest", "capture"),
         default="read",
-        help="默认只读，suggest 可提交候选，capture 可直接保存和更正",
+        help="默认只读，suggest 可提交候选，capture 还可保存、更正和执行可撤销治理",
     )
     for name in ("mcp", "capture", "correct"):
         if name == "mcp":
@@ -72,12 +72,23 @@ def parser():
     target.add_argument("--scope")
     target.add_argument("--project", help="只传项目名称，与库中 scope 唯一匹配")
     cmd.add_argument("--limit", type=int, default=6)
+    cmd = commands.add_parser("evaluate", help="本机评测已知问题的前 3 条记忆命中率")
+    embeddings(cmd)
+    cmd.add_argument("file", type=Path, help="含 cases 的 JSON 文件")
     cmd = commands.add_parser("timeline", help="查看历史事件与决策变更")
     cmd.add_argument("--scope")
     cmd.add_argument("--decisions", action="store_true")
     cmd.add_argument("--limit", type=int, default=30)
     commands.add_parser("today", help="查看今日回顾、近期活动和待复习笔记")
+    cmd = commands.add_parser("growth", help="查看主题变化、常用方法、决定与待补充资料")
+    cmd.add_argument("--scope")
+    cmd.add_argument("--days", type=int, choices=(7, 30, 90), default=30)
     commands.add_parser("profile", help="查看个人事实、偏好及常写主题")
+    cmd = commands.add_parser("govern", help="预览知识健康度，指定 --apply 运行可撤销治理")
+    cmd.add_argument("--scope")
+    mode = cmd.add_mutually_exclusive_group()
+    mode.add_argument("--apply", action="store_true")
+    mode.add_argument("--undo", metavar="BATCH")
     commands.add_parser("review", help="查看整理建议及文件告警")
     cmd = commands.add_parser("recall", help="搜索当前知识")
     embeddings(cmd)
@@ -85,7 +96,10 @@ def parser():
     cmd.add_argument("--scope")
     cmd.add_argument("--limit", type=int, default=6)
     commands.add_parser("read").add_argument("id")
-    commands.add_parser("import").add_argument("file", type=Path)
+    cmd = commands.add_parser("import")
+    cmd.add_argument("file", type=Path)
+    cmd.add_argument("--ocr", action="store_true", help="用本机 Vision 识别图片和扫描页")
+    cmd.add_argument("--article", action="store_true", help="只提取离线 HTML 正文")
     cmd = commands.add_parser("remember")
     cmd.add_argument("title")
     cmd.add_argument("body")
@@ -134,10 +148,10 @@ def run(args):
         demo = args.command == "demo"
         with ExitStack() as stack:
             if demo:
-                from .demo import seed
+                from .demo import showcase
 
                 e = Engine(Path(stack.enter_context(TemporaryDirectory(prefix="jarvis-demo-"))))
-                seed(e.store)
+                showcase(e)
             elif not args.read_only:
                 e.store.root.mkdir(exist_ok=True, parents=True, mode=0o700)
             elif not e.store.root.is_dir():
@@ -244,6 +258,16 @@ def run(args):
         return context(
             e, args.query, scope=args.scope, project=args.project, limit=args.limit, index=index
         )
+    if args.command == "evaluate":
+        from .passages import Evaluation, evaluate
+
+        if args.file.stat().st_size > 100_000:
+            raise ValueError("评测文件过大")
+        try:
+            data = Evaluation.model_validate_json(args.file.read_bytes())
+        except ValueError:
+            raise ValueError("请提供 1 至 20 组 scope、query、expected") from None
+        return evaluate(e, data, SemanticIndex(args.embeddings) if args.embeddings else None)
     if args.command == "timeline":
         from .timeline import timeline
 
@@ -257,6 +281,10 @@ def run(args):
             and (not args.decisions or x["type"] == "decision")
         ][: args.limit]
         return data
+    if args.command == "growth":
+        from .growth import report
+
+        return report(e, args.days, args.scope)
     if args.command in {"today", "profile"}:
         from . import journal
 
@@ -264,11 +292,24 @@ def run(args):
             data = journal.daily(e.store)
             keys = ("created", "recent", "queue", "reviewed")
         else:
-            data = journal.profile(e.store.all())
+            from .memory import available
+
+            data = journal.profile(available(e))
             keys = ("facts", "preferences", "profiles")
         ids = {uid for key in keys for uid in data[key]}
         data["titles"] = {n["id"]: n["title"] for n in e.store.all() if n["id"] in ids}
         return data
+    if args.command == "govern":
+        from . import governance
+
+        if args.undo:
+            if args.scope:
+                raise ValueError("撤销按批次执行，请勿指定范围")
+            return governance.undo(e, args.undo)
+        result = governance.summary(e, args.scope)
+        if args.apply:
+            return governance.execute(e, result["token"], scope=args.scope, actor="cli")
+        return result
     if args.command == "review":
         snap = e.snapshot()
         return {k: snap[k] for k in ("issues", "waiting", "warnings")}
@@ -304,7 +345,7 @@ def run(args):
     else:
         if not args.file.is_file() or args.file.stat().st_size > MAX_BYTES:
             raise ValueError("请提供 20 MiB 以内的文件")
-        n, action = e.ingest(args.file.name, args.file.read_bytes())
+        n, action = e.ingest(args.file.name, args.file.read_bytes(), ocr=args.ocr, article=args.article)
     return dict(brief(n), action=action)
 
 

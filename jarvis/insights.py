@@ -48,7 +48,7 @@ def _values(note, key):
 
 def classify(note: dict) -> str:
     """Respect a manual category. Leave ambiguous or unknown captures in the inbox."""
-    selected = note.get("category")
+    selected = note.get("category") or note.get("organized_category")
     if isinstance(selected, str) and (selected == "inbox" or selected in _RULES):
         return selected
     scores = Counter()
@@ -207,7 +207,7 @@ _GENERIC_TAGS = {
 _WIKI = re.compile(r"(?<!\\)\[\[([^\[\]\n]{1,500})\]\]")
 
 
-def graph(notes: list[dict]) -> list[dict]:
+def graph(notes: list[dict], *, explicit_only=False) -> list[dict]:
     """Resolve unique targets, then add a bounded number of inferred associations."""
     ordered = sorted(notes, key=lambda n: n["id"])
     targets = defaultdict(set)
@@ -252,6 +252,8 @@ def graph(notes: list[dict]) -> list[dict]:
                         }
                     )
 
+    if explicit_only:
+        return edges
     degree = Counter()
 
     def infer(a, b, kind, label, score):
