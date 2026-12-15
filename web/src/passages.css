@@ -1,0 +1,127 @@
+.pg-filters,
+.pg-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+  margin: 12px 0 3px;
+  font-size: 13px;
+  color: #636867;
+  flex-wrap: wrap;
+}
+.pg-filters select,
+.pg-test select,
+.pg-test input {
+  background: var(--paper);
+  border-radius: 8px;
+  padding: 7px;
+  max-width: 100%;
+}
+.pg-filters label {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.pg-filters select {
+  max-width: 55%;
+}
+.reference.pg-result > div {
+  overflow-wrap: anywhere;
+}
+.pg-result > div > span {
+  font-size: 13px;
+  line-height: 1.6;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  margin-top: 6px;
+  color: #494e51;
+}
+.pg-evidence {
+  border-left: 3px solid var(--accent);
+  background: #fff8f1;
+  padding: 14px 16px;
+  margin: 14px 0 18px;
+  border-radius: 0 9px 9px 0;
+}
+.pg-evidence small,
+.pg-test p,
+.pg-test small {
+  color: #6d7478;
+  font-size: 13px;
+}
+.pg-evidence div {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.75;
+  margin-top: 8px;
+}
+.pg-evidence mark {
+  background: #ffdf9b;
+  color: #30260f;
+}
+.pg-test h2 {
+  font-size: 18px;
+}
+.pg-test fieldset {
+  margin: 12px 0 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+}
+.pg-test legend {
+  font-size: 12px;
+  color: #696c70;
+}
+.pg-test input,
+.pg-test select {
+  min-width: 0;
+}
+.pg-scores {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 22px 0 10px;
+}
+.pg-scores span {
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--paper);
+  font-size: 12px;
+  color: #686965;
+}
+.pg-scores strong {
+  font-size: 24px;
+  display: block;
+  color: #24322d;
+}
+.pg-ranks {
+  display: grid;
+  justify-items: start;
+  gap: 7px;
+  margin-top: 18px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 660px) {
+  .pg-test fieldset {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .pg-test fieldset select {
+    grid-column: 1/2;
+  }
+  .pg-test fieldset button {
+    grid-column: 2;
+    grid-row: 1/3;
+  }
+  .pg-scores span {
+    padding: 8px;
+  }
+  .pg-scores strong {
+    font-size: 20px;
+  }
+}

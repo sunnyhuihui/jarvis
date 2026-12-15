@@ -198,6 +198,12 @@ aside {
   gap: 9px;
   border-radius: 6px;
 }
+.brand .brand-guide small {
+  color: #76797a;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
 .brand .brand-guide:hover {
   color: var(--accent);
 }
@@ -1105,6 +1111,51 @@ article td {
 }
 .reader footer {
   gap: 6px;
+}
+.organization-card {
+  background: #fff5ee;
+  border-radius: 12px;
+  padding: 13px 16px;
+  line-height: 1.65;
+  margin: 10px 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.organization-card strong {
+  color: #a64c1f;
+}
+.organization-card small {
+  display: block;
+}
+.organization-card p {
+  margin: 6px 0 0;
+}
+.source-change {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fff;
+}
+.source-change pre {
+  max-height: 240px;
+  overflow: auto;
+  margin: 6px 0 0;
+}
+.source-change mark {
+  background: #ffe0d5;
+}
+.source-change.latest strong {
+  color: #24735e;
+}
+.source-change.latest mark {
+  background: #d0f4df;
+}
+.revision-preview {
+  margin: 14px 0;
+}
+.revision-preview .plain {
+  margin: 8px 0 0;
+  line-height: 1.7;
 }
 .compare {
   width: min(920px, 95vw);

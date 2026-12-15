@@ -16,6 +16,8 @@ import {
   X,
 } from 'lucide-react'
 import { api, err, Dot, type Workspace, type Open, type Note } from './shared'
+import { Evaluate, locationOf } from './Passages'
+import type { Anchor, ReferenceCheck } from './shared'
 import './longterm.css'
 
 const states = {
@@ -36,6 +38,7 @@ const actions = {
 type State = keyof typeof states
 type Action = keyof typeof actions
 type Entry = {
+  reference_check?: ReferenceCheck
   id: string
   sha256: string
   mode: 'normal' | 'pinned' | 'muted'
@@ -44,7 +47,7 @@ type Entry = {
   review_after: string
   checked_at: string
 }
-type Match = { id: string; excerpt: string; reasons: string[]; match: string }
+type Match = Anchor & { id: string; reasons: string[]; match: string }
 type Practice = {
   text: string
   scope: string
@@ -63,7 +66,7 @@ type Report = {
 }
 type Change = (entry: Entry, action: Action, day?: string) => void
 type Props = { db: Workspace; open: Open; refresh: () => Promise<void> }
-type View = 'recall' | 'due' | 'manage'
+type View = 'recall' | 'due' | 'manage' | 'test'
 const scopeName = (s: string) => (s === 'global' ? '全局' : s)
 
 function MemoryRow({
@@ -93,7 +96,7 @@ function MemoryRow({
     <section className="lt-row">
       <header>
         <h3>
-          <button onClick={() => open(note.id)} title="打开原文">
+          <button onClick={() => open(note.id, hit)} title="打开原文">
             <Dot id={note.category} />
             <span>{note.title}</span>
             <ArrowUpRight size={15} />
@@ -142,6 +145,7 @@ function MemoryRow({
         {!hit && entry.review_after && <span>复核日 {entry.review_after}</span>}
       </div>
       <p className="lt-excerpt">{hit?.excerpt || note.excerpt}</p>
+      {hit?.location && <small>{locationOf(hit.location)}</small>}
       {!ready && entry.reason && <p className="lt-reason">{entry.reason}</p>}
       {change && expanded && (
         <div className="lt-edit">
@@ -152,16 +156,22 @@ function MemoryRow({
             </small>
           )}
           <div>
-            {(ready || entry.state === 'due') && (
-              <button
-                className="btn"
-                disabled={busy}
-                onClick={() => change(entry, 'verify')}
-                title="按今天重新计算默认复核期限"
-              >
-                <Check size={15} />
-                核实仍有效
+            {entry.reference_check?.blocked || entry.reference_check?.changed.length ? (
+              <button className="btn" onClick={() => open(note.id)}>
+                核对引用原文
               </button>
+            ) : (
+              (ready || entry.state === 'due') && (
+                <button
+                  className="btn"
+                  disabled={busy}
+                  onClick={() => change(entry, 'verify')}
+                  title="按今天重新计算默认复核期限"
+                >
+                  <Check size={15} />
+                  核实仍有效
+                </button>
+              )
             )}
             <button
               className="btn"
@@ -387,6 +397,7 @@ export function LongTerm({ db, open, refresh }: Props) {
                 ['recall', '任务召回'],
                 ['due', '待复核'],
                 ['manage', '管理记忆'],
+                ['test', '评测'],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -430,7 +441,14 @@ export function LongTerm({ db, open, refresh }: Props) {
         {report.warning && <div className="warn">{report.warning}</div>}
         <div className="lt-grid">
           <div>
-            {recall ? (
+            {view === 'test' ? (
+              <Evaluate
+                key={request.scope}
+                scope={request.scope}
+                notes={records.filter((r) => r.state === 'ready').map((r) => notes.get(r.id)!)}
+                open={open}
+              />
+            ) : recall ? (
               <>
                 <section className="lt-task">
                   <h2>这次要接着做什么？</h2>

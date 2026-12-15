@@ -1,6 +1,7 @@
 import AppKit
 import WebKit
 
+let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Jarvis"
 let smoke = CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--smoke"
 
 private func configure() throws -> Settings {
@@ -73,7 +74,7 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
                               backing: .buffered, defer: false)
-        window.title = "Jarvis · " + (settings.vault as NSString).lastPathComponent
+        window.title = appName + " · " + (settings.vault as NSString).lastPathComponent
         window.minSize = NSSize(width: 480, height: 480)
         window.isReleasedWhenClosed = false
         window.delegate = self
@@ -97,8 +98,8 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
             bar.addItem(item)
             return submenu
         }
-        let application = menu("Jarvis")
-        application.addItem(withTitle: "关于 Jarvis", action: #selector(NSApp.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        let application = menu(appName)
+        application.addItem(withTitle: "关于 " + appName, action: #selector(NSApp.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         application.addItem(withTitle: "在访达中显示配置", action: #selector(showConfig), keyEquivalent: ",")
         application.addItem(.separator())
         application.addItem(withTitle: "隐藏 Jarvis", action: #selector(NSApp.hide(_:)), keyEquivalent: "h")
@@ -270,6 +271,23 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         view.evaluateJavaScript("""
             (() => {
               if (!document.querySelector('#root h1') || !document.querySelector('input[type=file]')) return false;
+              const steps = [
+                ['智能整理', '.gov-health'],
+                ['整理任务', '.tk-compose'],
+                ['长期记忆', '.lt-summary'],
+                ['个人画像', '.profile-tabs'],
+                ['知识变化', '.growth'],
+              ];
+              const index = window.jarvisSmokeStep || 0;
+              if (index && !document.querySelector(steps[index - 1][1])) return false;
+              if (index < steps.length) {
+                const next = [...document.querySelectorAll('.nav, .profile-tabs button')]
+                  .find(button => button.textContent.trim() === steps[index][0]);
+                if (!next) return false;
+                next.click();
+                window.jarvisSmokeStep = index + 1;
+                return false;
+              }
               const a = document.createElement('a');
               a.href = URL.createObjectURL(new Blob([new Uint8Array([0,255,13,10,128])]));
               a.download = '样例.bin';
@@ -297,7 +315,7 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
             fputs("FAIL: \(error)\n", stderr)
             exit(1)
         }
-        print("PASS: Jarvis UI, file input, binary download")
+        print("PASS: governance, tasks, memory, knowledge changes, file input, binary download")
         NSApp.terminate(nil)
     }
 }

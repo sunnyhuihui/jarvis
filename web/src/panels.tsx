@@ -1,10 +1,9 @@
 import { useState, useEffect, useRef, type FormEvent } from 'react'
-import Markdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
+import { Evidence } from './Passages'
+import Markdown from './Markdown'
 import {
   Archive,
   ArchiveRestore,
-  ArrowUp,
   ArrowUpRight,
   Check,
   ChevronRight,
@@ -14,7 +13,6 @@ import {
   Link2,
   Network,
   Pencil,
-  Search,
   Sparkles,
   Star,
 } from 'lucide-react'
@@ -36,10 +34,11 @@ import {
   type Note,
   type Workspace,
   type Open,
+  type Anchor,
   type Result,
 } from './shared'
 
-const evidence = (n: Note) =>
+const evidence = (n: Pick<Note, 'evidence'>) =>
   (
     ({
       'user-stated': '个人陈述',
@@ -54,117 +53,6 @@ const evidence = (n: Note) =>
   )[n.evidence] || n.evidence
 type Panel = { db: Workspace; close: () => void; open: Open }
 type After = (message: string, id?: string) => void
-type Matches = {
-  exact: string[]
-  related: { id: string; title: string; excerpt: string }[]
-  warning: string
-}
-export function Lookup({ db, close, open, ask }: Panel & { ask: (draft: string) => void }) {
-  const [q, type] = useState('')
-  const [matches, found] = useState<Matches & { key: string }>()
-  const current = matches?.key === q.trim() ? matches : undefined
-  const related = current?.related || []
-  const [error, fail] = useState('')
-  const req = useRef(0)
-  const index = new Map(db.notes.map((n) => [n.id, n]))
-  const hits = q.trim()
-    ? (current?.exact || []).map((id) => index.get(id)).filter((n): n is Note => !!n)
-    : db.notes.filter(active).slice(0, 6)
-  useEffect(() => {
-    const token = ++req.current
-    fail('')
-    if (!q.trim()) return
-    const timeout = setTimeout(
-      () => {
-        api<Matches>('find', { query: q.trim() })
-          .then((matches) => {
-            if (req.current === token) found({ ...matches, key: q.trim() })
-          })
-          .catch((e) => {
-            if (req.current === token) fail(err(e))
-          })
-      },
-      db.semantic ? 260 : 120,
-    )
-    return () => clearTimeout(timeout)
-  }, [q, db])
-  return (
-    <Dialog title="搜索知识库" close={close} classes="lookup">
-      <form
-        className="query"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (hits[0]) open(hits[0].id)
-          else if (related[0]) open(related[0].id)
-        }}
-      >
-        <Search />
-        <input
-          data-focus
-          placeholder="输入标题、正文或 #标签"
-          maxLength={500}
-          value={q}
-          onChange={(e) => type(e.target.value)}
-        />
-        <button
-          className="icon action"
-          aria-label="打开第一项"
-          disabled={!hits.length && !related.length}
-        >
-          <ArrowUp />
-        </button>
-      </form>
-      <div className="lookup-body">
-        {error && <p className="bad">{error}</p>}
-        {db.semanticWarning && <p className="warn">{db.semanticWarning}，仅使用关键词。</p>}
-        {current?.warning && <p className="warn">{current.warning}</p>}
-        <small role="status">
-          {q.trim()
-            ? current
-              ? '关键词匹配 · ' + hits.length
-              : error
-                ? ''
-                : '正在检索本地笔记…'
-            : db.semantic
-              ? '近期笔记 · 可用自然语言搜索'
-              : '近期笔记'}
-        </small>
-        {hits.map((n) => (
-          <button key={n.id} className="result" onClick={() => open(n.id)}>
-            <Dot id={n.category} />
-            <strong>{n.title}</strong>
-            <small>{label(n)}</small>
-          </button>
-        ))}
-        {!!related.length && (
-          <div className="semantic-list">
-            <small>语义相近 · {related.length}</small>
-            {related.map(({ id, title, excerpt }) => (
-              <button key={id} className="reference" onClick={() => open(id)}>
-                <Sparkles />
-                <div>
-                  {title}
-                  <small>{excerpt}</small>
-                </div>
-                <ArrowUpRight />
-              </button>
-            ))}
-          </div>
-        )}
-        {current && !hits.length && !related.length && (
-          <p>没有找到匹配的内容，试试更短的关键词或 #标签。</p>
-        )}
-      </div>
-      <footer>
-        <button className="textbtn" onClick={() => ask(q)}>
-          <Sparkles />
-          问问 Jarvis
-        </button>
-      </footer>
-    </Dialog>
-  )
-}
-
 type Draft = { body: string; tags: string[]; excerpts: string[]; warning: string; mode: string }
 type EditorProps = {
   newFact?: boolean
@@ -339,13 +227,15 @@ function EditorForm({
           {(kind === 'preference' || kind === 'profile') && (
             <p>保存后会显示在「个人画像」中。只记录你明确确认的内容。</p>
           )}
-          {fact && !note && <p>同一范围内只保留一个当前值。再次记录同名事实会自动修正并保留历史。</p>}
+          {fact && !note && (
+            <p>同一范围内只保留一个当前值。再次记录同名事实会自动修正并保留历史。</p>
+          )}
           {source && draft && (
             <>
               <details className="draft">
                 <summary>
-                  {draft.mode === 'model' ? '本机模型提炼' : '离线提炼'} · 引用 {draft.excerpts.length}{' '}
-                  句　核对原文
+                  {draft.mode === 'model' ? '本机模型提炼' : '离线提炼'} · 引用{' '}
+                  {draft.excerpts.length} 句　核对原文
                 </summary>
                 <small>保存后将关联到「{source.title}」。</small>
                 <pre className="plain">{source.body}</pre>
@@ -396,7 +286,9 @@ function EditorForm({
               />
             )}
           </div>
-          {old && <p className="warn">将更新同名事实，沿用其标签和分类。当前值为「{old.excerpt}」</p>}
+          {old && (
+            <p className="warn">将更新同名事实，沿用其标签和分类。当前值为「{old.excerpt}」</p>
+          )}
           <textarea
             ref={area}
             required
@@ -485,8 +377,6 @@ export function Body({ note, db, open }: { note: Full; db: Workspace; open: Open
   )
   return (
     <Markdown
-      remarkPlugins={[remarkGfm]}
-      skipHtml
       components={{
         img: ({ alt }) => <span>{alt ? '[图片 · ' + alt + ']' : '[图片]'}</span>,
         a: ({ href, children }) =>
@@ -508,7 +398,82 @@ export function Body({ note, db, open }: { note: Full; db: Workspace; open: Open
   )
 }
 
+const organizationActions = {
+  summary: '知识小结',
+  guide: '知识导航',
+  merge: '归并笔记',
+  classify: '分类调整',
+  revise: '正文修订',
+}
+const organizationModes = { incremental: '增量整理', initialize: '初始化建库', rebuild: '全量重构' }
+
+type SourceVersion = Pick<
+  Full,
+  'sha256' | 'title' | 'body' | 'evidence' | 'type' | 'as_of' | 'sources'
+>
+type SourceComparison = { previous: SourceVersion | null; current: SourceVersion }
+
+function Changes({ previous, current }: SourceComparison) {
+  if (!previous)
+    return (
+      <>
+        <small>没有可验证的旧版。请将最新原文与整理结论逐条对照。</small>
+        <pre className="plain">{current.body}</pre>
+      </>
+    )
+  const before = Array.from(previous.body)
+  const after = Array.from(current.body)
+  let start = 0,
+    end = 0
+  const shorter = Math.min(before.length, after.length)
+  while (start < shorter && before[start] === after[start]) start++
+  while (end < shorter - start && before.at(-1 - end) === after.at(-1 - end)) end++
+  const same = current.body === previous.body
+  return (
+    <>
+      <small>
+        {same
+          ? '正文一致，其他信息有变化。请核对标题、时点与来源。'
+          : '高亮从第一处到最后一处变化，前后相同的长段已省略。'}
+      </small>
+      {[previous, current].map((n, i) => {
+        const text = i ? after : before
+        const stop = text.length - end
+        return (
+          <div key={n.sha256} className={'source-change ' + (i ? 'latest' : '')}>
+            <strong>
+              {i ? '现在' : '引用时'} · {n.title}
+            </strong>
+            <small>
+              {evidence(n)} {n.as_of && ' · ' + n.as_of} · {n.sha256.slice(0, 8)}
+            </small>
+            {JSON.stringify(current.sources) !== JSON.stringify(previous.sources) && (
+              <small>来源 · {n.sources.join(' / ') || '未提供'}</small>
+            )}
+            {!same && (
+              <pre className="plain">
+                {start > 50 && '…'}
+                {text.slice(Math.max(0, start - 50), start).join('')}
+                <mark>
+                  {text.slice(start, stop).join('') || (i ? '（已删去）' : '（原无此段）')}
+                </mark>
+                {text.slice(stop, stop + 50).join('')}
+                {end > 50 && '…'}
+              </pre>
+            )}
+          </div>
+        )
+      })}
+      <details open={same}>
+        <summary>最新原文全文</summary>
+        <pre className="plain">{current.body}</pre>
+      </details>
+    </>
+  )
+}
+
 export function Reader({
+  anchor,
   graph,
   id,
   db,
@@ -518,6 +483,7 @@ export function Reader({
   edit,
   derive,
 }: Panel & {
+  anchor?: Anchor
   graph: Open
   id: string
   after: After
@@ -529,6 +495,10 @@ export function Reader({
   const [history, versions] = useState<Full[]>()
   const [pending, wait] = useState(false)
   const [restore, choose] = useState<string>()
+  const [confirmation, confirmProposal] = useState<string>()
+  const [original, loadOriginal] = useState<Full>()
+  const [compared, loadCompared] = useState<Record<string, SourceComparison>>({})
+  const [sourceError, report] = useState('')
   const endpoint = 'notes/' + id
   useEffect(() => {
     api<Full>(endpoint)
@@ -544,6 +514,38 @@ export function Reader({
     return match ? [{ id: match[1], version: match[2] }] : []
   })
   const stale = note && index.has(id) && index.get(id)?.sha256 !== note.sha256
+  const proposal = note?.status === 'needs-review' ? note.organize_action : undefined
+  const inPlace = proposal === 'classify' || proposal === 'revise'
+  const target = inPlace && references.length === 1 ? index.get(references[0].id) : undefined
+  const originalId = proposal === 'revise' ? target?.id : undefined
+  const nextCategory = note?.organize_category && categories[note.organize_category]?.label
+  const applied = note?.reviewed_at && ['classify', 'revise'].includes(note.organize_action || '')
+  useEffect(() => {
+    if (!originalId) return
+    let ignore = false
+    report('')
+    loadOriginal(undefined)
+    api<Full>('notes/' + originalId)
+      .then((n) => !ignore && loadOriginal(n))
+      .catch((e) => !ignore && report(err(e)))
+    return () => {
+      ignore = true
+    }
+  }, [originalId, note?.sha256])
+  const outdated =
+    !references.length ||
+    references.some((r) => index.get(r.id)?.sha256 !== r.version) ||
+    (inPlace && !target) ||
+    (proposal === 'classify' && !nextCategory) ||
+    (proposal === 'revise' && original && original.sha256 !== references[0].version)
+  const blocked = !!(stale || pending || outdated || (proposal === 'revise' && !original))
+  function applyProposal(draft: Full) {
+    act(async () => {
+      const updated = await api<Full>(endpoint + '/apply-organization', { expected: draft.sha256 })
+      if (updated.id === id) set(updated)
+      after(inPlace ? '原笔记已更新，旧版本已保留' : '已确认，原笔记保持不变', updated.id)
+    })
+  }
   async function act(fn: () => Promise<void>) {
     if (pending) return
     wait(true)
@@ -575,7 +577,7 @@ export function Reader({
   }
   return (
     <Dialog
-      title={history ? '版本历史' : source ? '来源资料' : '笔记详情'}
+      title={history ? '版本历史' : proposal ? '整理建议' : source ? '来源资料' : '笔记详情'}
       close={close}
       classes="reader"
     >
@@ -606,11 +608,13 @@ export function Reader({
               {note.agent && (
                 <span>
                   {agentName(note.agent)} ·{' '}
-                  {note.reviewed_at
-                    ? '已核实'
-                    : note.capture_mode === 'suggested'
-                      ? '助手建议'
-                      : '主动记录'}
+                  {note.filed
+                    ? '已收纳'
+                    : note.reviewed_at
+                      ? '已核实'
+                      : note.capture_mode === 'suggested'
+                        ? '助手建议'
+                        : '主动记录'}
                 </span>
               )}{' '}
               <time>{date(note.modified)}</time>
@@ -618,7 +622,73 @@ export function Reader({
               {note.as_of && <span>资料截至 {note.as_of}</span>}
             </div>
             <h1>{note.title}</h1>
-            {note.agent && note.status === 'needs-review' && (
+            {anchor && !history && <Evidence note={note} anchor={anchor} />}
+            {note.web_url && /^https?:\/\/[^/\s]+/i.test(note.web_url) && (
+              <div className="ip-source">
+                来源网页{' '}
+                <a href={note.web_url} target="_blank" rel="noopener noreferrer">
+                  {note.web_url} <ArrowUpRight size={14} />
+                </a>
+              </div>
+            )}
+            {note.recognition && (
+              <div className="ip-source">
+                {
+                  {
+                    voice: '本机语音转写 · 时间为近似位置，请核对录音',
+                    ocr: '本机 OCR · 请对照原图核实',
+                    'pdf-ocr': 'PDF 含本机 OCR 文字 · 请核对扫描页',
+                    pdf: 'PDF · 保留原始页码',
+                    html: '离线网页正文 · 保留 HTML 原件',
+                  }[note.recognition]
+                }
+              </div>
+            )}
+            {source &&
+              !archived &&
+              !db.readOnly &&
+              db.media.ocr &&
+              !history &&
+              note.body.includes('仅存储原件，未识别图片内容') && (
+                <button
+                  className="btn"
+                  disabled={pending || stale}
+                  onClick={() =>
+                    act(async () => {
+                      const result = await api<Result>(endpoint + '/recognize', {
+                        expected: note.sha256,
+                      })
+                      set(result.note)
+                      after(result.warning || '已识别图片并保留原件', id)
+                    })
+                  }
+                >
+                  {pending ? '识别中…' : '识别图片文字'}
+                </button>
+              )}
+            {note.duplicate_of && (
+              <button className="textbtn" onClick={() => open(note.duplicate_of!)}>
+                已折叠的副本 · 查看保留项 <ArrowUpRight />
+              </button>
+            )}
+            {note.organized && <small>治理中心已按建议调整展示分类，文件仍保留在原处。</small>}
+            {note.redundant ? (
+              <p>与手工分类或原文完全一致。建议已收纳，原笔记保持不变。</p>
+            ) : (
+              note.filed && <p>治理中心已收纳此参考。未经核实，不参与个人记忆与问答。</p>
+            )}
+            {!!note.extracts?.length && !history && (
+              <details className="organization-card" open>
+                <summary>本机提取 · {note.extracts.length} 条原句</summary>
+                <ul>
+                  {note.extracts.map((text, i) => (
+                    <li key={i}>{text}</li>
+                  ))}
+                </ul>
+                <small>仅作资料索引。核对并提炼后才会成为正式笔记。</small>
+              </details>
+            )}
+            {note.agent && note.status === 'needs-review' && !proposal && (
               <div className="warn">
                 助手提炼的候选内容，确认后才会进入问答
                 {['preference', 'profile'].includes(note.type) ? '和个人画像' : ''}
@@ -658,15 +728,130 @@ export function Reader({
               </>
             ) : (
               <>
+                {proposal && (
+                  <div className="organization-card">
+                    <strong>
+                      {note.organize_mode && organizationModes[note.organize_mode] + ' · '}
+                      {organizationActions[proposal]} ·{' '}
+                      {note.scope === 'global' ? '全局' : note.scope}
+                    </strong>
+                    <small>
+                      {note.organize_from ? date(note.organize_from) + ' 至 ' : '全部时段，截至 '}
+                      {date(note.organize_until || '')}（北京时间）
+                    </small>
+                    {outdated ? (
+                      <p role="alert" className="bad">
+                        原文已变化或资料不完整，请让助手重新整理后再审核。
+                      </p>
+                    ) : proposal === 'classify' && target ? (
+                      <p>
+                        将《{target.title}》从「{categories[target.category].label}」调整为「{nextCategory}」。
+                        正文保持不变。下方是调整理由。
+                      </p>
+                    ) : proposal === 'revise' ? (
+                      <p>将替换《{target?.title}》的完整正文，原文可在版本历史中恢复。</p>
+                    ) : (
+                      <p>确认后新增一篇{organizationActions[proposal]}，保留所有原笔记。</p>
+                    )}
+                  </div>
+                )}
                 <div className="tags">
                   {note.tags.map((t) => (
                     <span key={t}>#{t}</span>
                   ))}
                 </div>
                 {note.summary && <blockquote>{note.summary}</blockquote>}
-                <article>
-                  <Body note={note} db={db} open={open} />
-                </article>
+                {proposal === 'revise' ? (
+                  <div className="columns revision-preview">
+                    <div>
+                      <strong>当前正文</strong>
+                      <pre className="plain">
+                        {original?.body ?? (sourceError || (target ? '正在加载原文…' : '原文不可用'))}
+                      </pre>
+                    </div>
+                    <div>
+                      <strong>替换后的完整正文</strong>
+                      <pre className="plain">{note.body}</pre>
+                    </div>
+                  </div>
+                ) : (
+                  <article>
+                    <Body note={note} db={db} open={open} />
+                  </article>
+                )}
+                {note.reference_check?.blocked ? (
+                  <p className="warn">
+                    部分原文已暂停、过期、冲突或缺失。此篇也已暂停用于问答，原文恢复可用后会重新检查。
+                  </p>
+                ) : (
+                  !!note.reference_check?.changed.length && (
+                    <div className="organization-card">
+                      <strong>引用有变化 · 已暂停用于问答</strong>
+                      <p>
+                        请对照下方最新原文。若当前结论仍然准确，可更新引用并恢复检查。旧引用保留在版本历史中。
+                      </p>
+                      {note.reference_check.changed.map((uid) => {
+                        const source = index.get(uid)
+                        const current = compared[uid]
+                        if (!source) return null
+                        return current?.current.sha256 === source.sha256 ? (
+                          <details key={uid} open>
+                            <summary>{source.title} · 版本对照</summary>
+                            <Changes {...current} />
+                          </details>
+                        ) : (
+                          <button
+                            key={uid}
+                            disabled={pending}
+                            className="textbtn"
+                            onClick={() =>
+                              act(async () => {
+                                const latest = await api<SourceComparison>(
+                                  endpoint + '/references/' + uid,
+                                )
+                                if (latest.current.sha256 !== source.sha256)
+                                  throw Error('原文又有变化，请刷新后重试。')
+                                loadCompared((others) => ({ ...others, [uid]: latest }))
+                              })
+                            }
+                          >
+                            对照《{source.title}》改动 <ArrowUpRight size={14} />
+                          </button>
+                        )
+                      })}
+                      {!db.readOnly && (
+                        <button
+                          className="btn primary"
+                          disabled={
+                            stale ||
+                            pending ||
+                            note.reference_check.changed.some(
+                              (uid) =>
+                                !compared[uid] ||
+                                compared[uid].current.sha256 !== index.get(uid)?.sha256,
+                            ) ||
+                            references.some((r) => !index.has(r.id))
+                          }
+                          onClick={() =>
+                            act(async () => {
+                              await api(endpoint + '/recheck', {
+                                expected: note.sha256,
+                                references: references.map((r) => ({
+                                  id: r.id,
+                                  sha256: index.get(r.id)!.sha256,
+                                })),
+                              })
+                              set(await api<Full>(endpoint))
+                              after('引用版本已更新，旧版本已保留', id)
+                            })
+                          }
+                        >
+                          已核实结论，更新引用
+                        </button>
+                      )}
+                    </div>
+                  )
+                )}
                 {!!references.length && (
                   <details open>
                     <summary>核对原文 · {references.length}</summary>
@@ -686,7 +871,9 @@ export function Reader({
                               ? '原文不可用'
                               : original.sha256 === version
                                 ? '引用版本一致'
-                                : '原文已变化，请复核'}
+                                : note.reference_check?.carried.includes(id)
+                                  ? '已核对，正文与依据未变'
+                                  : '原文已变化，请复核'}
                           </small>
                           <ArrowUpRight />
                         </button>
@@ -736,6 +923,16 @@ export function Reader({
               <button className="btn" onClick={() => versions(undefined)}>
                 返回笔记
               </button>
+            ) : inPlace && confirmation === note.sha256 ? (
+              <>
+                <small>确认修改原笔记？旧版本将保留在版本历史中。</small>
+                <button className="btn primary" disabled={blocked} onClick={() => applyProposal(note)}>
+                  {proposal === 'revise' ? '确认替换正文' : '确认修改分类'}
+                </button>
+                <button className="btn" disabled={pending} onClick={() => confirmProposal(undefined)}>
+                  取消
+                </button>
+              </>
             ) : (
               <>
                 {!db.readOnly && !archived && (
@@ -761,7 +958,7 @@ export function Reader({
                 >
                   <History />
                 </button>
-                {!db.readOnly && (
+                {!db.readOnly && !applied && (
                   <button
                     className="icon"
                     title={archived ? '恢复归档' : '归档'}
@@ -782,7 +979,17 @@ export function Reader({
                     原件
                   </button>
                 )}
-                {!db.readOnly && !archived && (
+                {!db.readOnly && proposal && !note.redundant && (
+                  <button
+                    className="btn primary"
+                    disabled={blocked}
+                    onClick={() => (inPlace ? confirmProposal(note.sha256) : applyProposal(note))}
+                  >
+                    <Check />
+                    {inPlace ? '应用到原笔记' : note.filed ? '核实并转为笔记' : '确认新增笔记'}
+                  </button>
+                )}
+                {!db.readOnly && !archived && !proposal && (
                   <>
                     {note.status === 'needs-review' && (
                       <button
@@ -894,7 +1101,9 @@ export function Compare({ db, issue, after, close, open }: Panel & { issue: Issu
               {date(n.modified)} · {evidence(n)} · {n.scope === 'global' ? '全局' : n.scope}
             </small>
             <small>{n.sources.join(' · ')}</small>
-            {issue.left_quote && <div className="warn">{i ? issue.right_quote : issue.left_quote}</div>}
+            {issue.left_quote && (
+              <div className="warn">{i ? issue.right_quote : issue.left_quote}</div>
+            )}
             <pre className="plain">{n.body}</pre>
             {!db.readOnly && (
               <button

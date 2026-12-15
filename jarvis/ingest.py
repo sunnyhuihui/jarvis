@@ -46,7 +46,16 @@ _CODE = {
     ".xml": "XML",
     ".toml": "TOML",
 }
+_AUDIO = {
+    ".wav": "audio/wav",
+    ".mp3": "audio/mpeg",
+    ".m4a": "audio/mp4",
+    ".flac": "audio/flac",
+    ".ogg": "audio/ogg",
+    ".aac": "audio/aac",
+}
 _TYPES = {
+    **_AUDIO,
     ".md": "text/markdown",
     ".markdown": "text/markdown",
     ".txt": "text/plain",
@@ -182,7 +191,15 @@ def _binary(ext: str, data: bytes) -> str:
             raise _ParseError("请先解除 PDF 的密码保护。")
         if len(pdf.pages) > 300:
             raise _ParseError("PDF 超过 300 页，请拆分后重试。")
-        return _join(page.extract_text() for page in pdf.pages)
+        pages = []
+        total = 0
+        for page in pdf.pages:
+            text = page.extract_text()
+            total += len(text)
+            if total > _MAX_CHARS:
+                raise _ParseError("提取的正文超过 100 万字符，请拆分文件。")
+            pages.append(text)
+        return json.dumps(pages, ensure_ascii=False)
     return _office(ext, data)
 
 
@@ -219,7 +236,25 @@ def _summary(body: str, title: str) -> str:
     return summary if len(summary) <= 200 else summary[:199] + "…"
 
 
-def extract(filename: str, data: bytes) -> dict:
+def _pdf(data, ocr):
+    from . import media
+
+    pages = json.loads(_worker(".pdf", data))
+    scans = [i for i, text in enumerate(pages, 1) if not text.strip()]
+    found = {}
+    if ocr and scans:
+        found = media.recognize(data, scans)
+        for page in scans:
+            pages[page - 1] = found[str(page)]
+    if not any(text.strip() for text in pages):
+        raise ValueError("未提取到文字，请检查扫描件或开启本机 OCR。")
+    sections = []
+    for i, text in enumerate(pages, 1):
+        sections.append(f"## 第 {i} 页\n\n" + (text.strip() or "> 本页未识别到文字，请查看原件。"))
+    return _join(sections, "\n\n"), "pdf-ocr" if found else "pdf"
+
+
+def extract(filename: str, data: bytes, *, ocr=False, article=False) -> dict:
     """Validate one basename and return a document snapshot without writing to disk."""
     if (
         not filename.strip()
@@ -234,14 +269,32 @@ def extract(filename: str, data: bytes) -> dict:
     if not 0 < len(data) <= MAX_BYTES:
         raise ValueError("文件为空或超过 20 MiB。")
 
-    if ext in _OFFICE or ext in _IMAGES or ext == ".pdf":
+    from . import media
+
+    kind = ""
+    if ext == ".pdf":
+        body, kind = _pdf(data, ocr)
+    elif ext in _AUDIO:
+        body = media.transcript(ext, data)
+        kind = "voice"
+    elif ext in _IMAGES:
         body = _worker(ext, data)
+        if ocr:
+            text = media.recognize(data)["1"].strip()
+            if text:
+                body, kind = text, "ocr"
+    elif ext in _OFFICE:
+        body = _worker(ext, data)
+    elif ext == ".html" and article:
+        from .clips import article as html_text
+
+        body, kind = html_text(_text(ext, data)), "html"
     else:
         body = _text(ext, data)
     if len(body) > _MAX_CHARS:
         raise ValueError("提取的正文超过 100 万字符，请拆分文件。")
     if not body.strip():
-        raise ValueError("未提取到文字，扫描件请先做 OCR。")
+        raise ValueError("未提取到文字，请核对原件。")
     if re.search(r"[\x00-\x08\x0b\x0e-\x1f]", body):
         raise ValueError("正文包含无效控制字符，请先转换为纯文本。")
     if ext == ".json":
@@ -259,11 +312,16 @@ def extract(filename: str, data: bytes) -> dict:
         heading = re.search(r"^#[ \t]+([^\r\n]+)", prose, re.MULTILINE)
         if heading and heading[1].strip():
             title = heading[1].strip()[:120]
+    if kind in ("pdf", "pdf-ocr"):
+        prose = re.sub(
+            r"^## 第 \d+ 页$|^> 本页未识别到文字，请查看原件。$", "", body, flags=re.MULTILINE
+        )
     if ext in {".md", ".markdown", ".txt"}:
         tags += re.findall(r"(?<!\S)#([\w-]{1,32})(?![\w-])", prose[:32000])
     return {
         "title": title,
         "body": body,
+        **({"recognition": kind} if kind else {}),
         "summary": _summary(prose, title),
         "tags": list(dict.fromkeys(tags))[:8],
         "mime": _TYPES[ext],

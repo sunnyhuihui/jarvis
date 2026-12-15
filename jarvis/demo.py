@@ -607,3 +607,31 @@ def seed(store: Store) -> None:
                     )
                 else:
                     store.create(title, body, meta, FOLDERS[category])
+
+
+def showcase(engine):
+    """Include a reversible task in the disposable demo, without calling an assistant."""
+    from . import organize
+    from .selection import Window
+
+    seed(engine.store)
+    for title, body in (
+        ("读书会日程", "周六下午两点在社区图书馆集合。每位读者准备一段摘录，分享时注明书名和页码。"),
+        ("外拍备忘", "出发前检查电池和存储卡。拍摄结束后先备份原图，再挑选三张照片写下拍摄思路。"),
+    ):
+        engine.ingest(title + ".txt", body.encode())
+    notes = [n for n in engine.store.all() if n["title"] in {"引用定位", "模型评测"}]
+    window = Window(mode="initialize", scope=notes[0]["scope"])
+    organize.save(
+        engine,
+        "other",
+        window,
+        organize.Snapshot(**organize.brief(engine, window)["snapshot"]),
+        organize.Proposal(
+            scope=window.scope,
+            action="guide",
+            title="从引用到评测",
+            body="先用引用定位回到原文，再检查原文是否支持回答。将需要复查的问题留作下次评测的样例。",
+            references=[{"id": n["id"], "sha256": n["sha256"]} for n in notes],
+        ),
+    )

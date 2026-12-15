@@ -17,14 +17,32 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from starlette.concurrency import run_in_threadpool
 
-from . import __version__, connections, digest, distill, insights, journal, memory
+from . import (
+    __version__,
+    clips,
+    connections,
+    digest,
+    distill,
+    governance,
+    growth,
+    insights,
+    journal,
+    materials,
+    media,
+    memory,
+    organize,
+    tasks,
+)
 from .capture import _SECRET
 from .clients import Clients
 from .conversations import Conversations
 from .engine import Engine, detail, visible
 from .ingest import EXTENSIONS, MAX_BYTES
 from .models import Models
+from .passages import Evaluation, evaluate
+from .passages import lookup as search_passages
 from .retrieval import find
+from .selection import Window
 from .semantic import SemanticIndex
 from .store import Conflict
 
@@ -57,8 +75,33 @@ class Edit(Input):
     starred: bool | None = None
 
 
+class Preview(Window):
+    auto_file: bool = False
+    focus: str = Field(default="", max_length=600)
+
+
 class Version(Input):
     expected: str
+
+
+class Recheck(Version):
+    references: list[digest.Reference] = Field(min_length=1, max_length=100)
+
+
+class GovernancePlan(Input):
+    token: str = Field(pattern=r"^[0-9a-f]{64}$")
+    scope: str | None = Field(default=None, min_length=1, max_length=120)
+
+
+class GovernanceRun(GovernancePlan):
+    rules: list[Literal["classify", "collapse", "extract", "file"]] = Field(
+        default_factory=lambda: list(governance.AUTOMATIC), min_length=1, max_length=4
+    )
+
+
+class GovernanceReview(GovernancePlan):
+    action: Literal["approve", "dismiss"]
+    ids: list[str] = Field(min_length=1, max_length=100)
 
 
 class Rating(Version):
@@ -90,6 +133,11 @@ class MemoryAction(Version):
 
 class Query(Input):
     query: str = Field(min_length=1, max_length=500, pattern=r"\S")
+
+
+class PassageQuery(Query):
+    scope: str | None = Field(default=None, min_length=1, max_length=120)
+    ready: bool = Field(default=False, strict=True)
 
 
 class Ask(Query):
@@ -152,6 +200,7 @@ def create_app(
     models = Models(store.root, model, model_port)
     chats = Conversations(models) if private else None
     providers = Clients() if private else None
+    runner = tasks.Tasks(engine, models, providers) if private else None
     executable = Path(sys.executable).with_name("jarvis")
     can_connect = (
         private
@@ -182,6 +231,8 @@ def create_app(
         finally:
             if watcher:
                 watcher.stop()
+            if runner:
+                runner.close()
             if providers:
                 for provider in ("codex", "workbuddy"):
                     providers.cancel(provider)
@@ -212,7 +263,11 @@ def create_app(
                     "/api/memory",
                     "/api/search",
                     "/api/find",
+                    "/api/passages",
+                    "/api/recall/evaluate",
                     "/api/analyze",
+                    "/api/organize/preview",
+                    "/api/tasks/preview",
                 ):
                     return error(403, "当前知识库为只读模式")
                 size = request.headers.get("content-length", "0" if request.method == "DELETE" else "")
@@ -261,11 +316,19 @@ def create_app(
             "demo": demo,
         }
 
+    def view_version(watch_status):
+        # A new day, a new file warning or an inbox error can change the
+        # dashboard without changing any of the Markdown files.
+        state = [str(memory._today()), store.governance_version, store.warnings, watch_status]
+        return sha256(json.dumps(state, sort_keys=True).encode()).hexdigest()
+
     @app.get("/api/workspace")
     def workspace():
+        watch_status = watcher.status() if watcher else None
         return dict(
             **engine.snapshot(),
             version=__version__,
+            governanceVersion=view_version(watch_status),
             vault=store.root.name,
             readOnly=read_only,
             connectionsEnabled=can_connect,
@@ -274,7 +337,8 @@ def create_app(
             semanticWarning=semantic_warning,
             demo=demo,
             extensions=sorted(EXTENSIONS),
-            watch=watcher.status() if watcher else None,
+            media=media.capabilities(),
+            watch=watch_status,
         )
 
     @app.get("/api/connections")
@@ -329,6 +393,22 @@ def create_app(
 
         return timeline(store)
 
+    @app.get("/api/governance")
+    def health(scope: str | None = None):
+        return governance.report(engine, scope)
+
+    @app.post("/api/governance/run")
+    def run_governance(data: GovernanceRun):
+        return governance.execute(engine, **data.model_dump())
+
+    @app.post("/api/governance/review")
+    def bulk_review(data: GovernanceReview):
+        return governance.review(engine, **data.model_dump())
+
+    @app.post("/api/governance/{batch_id}/undo")
+    def undo_governance(batch_id: str):
+        return governance.undo(engine, batch_id)
+
     @app.get("/api/daily")
     def daily():
         return journal.daily(store)
@@ -343,15 +423,22 @@ def create_app(
 
     @app.get("/api/profile")
     def profile():
-        return journal.profile(store.all())
+        return journal.profile(memory.available(engine))
+
+    @app.get("/api/growth")
+    def growth_report(days: int = 30, scope: str | None = None):
+        return growth.report(engine, days, scope)
 
     @app.post("/api/notes/{id}/review")
     def review(id: str, data: Rating):
         return journal.review(store, id, data.expected, data.rating)
 
     @app.get("/api/changes")
-    def changes():
-        return {n["id"]: n["sha256"] for n in store.all()}
+    def changes(view: bool = False):
+        versions = {n["id"]: n["sha256"] for n in store.all()}
+        if view:
+            versions["__governance"] = view_version(watcher.status() if watcher else None)
+        return versions
 
     @app.post("/api/search")
     def search(data: Query):
@@ -362,6 +449,14 @@ def create_app(
     def lookup(data: Query):
         notes = [n for n in store.all() if n["status"] not in ("archived", "superseded")]
         return find(notes, data.query, index)
+
+    @app.post("/api/passages")
+    def passages(data: PassageQuery):
+        return search_passages(engine, data.query, index, scope=data.scope, ready=data.ready)
+
+    @app.post("/api/recall/evaluate")
+    def evaluation(data: Evaluation):
+        return evaluate(engine, data, index)
 
     @app.post("/api/analyze")
     def analyze():
@@ -470,9 +565,54 @@ def create_app(
 
         return StreamingResponse(events(), media_type="application/x-ndjson")
 
+    @app.get("/api/tasks")
+    def task_history():
+        return runner.history() if runner else {"jobs": []}
+
+    @app.post("/api/tasks/preview")
+    def task_preview(data: materials.Selection):
+        return materials.prepare(engine, data)[0]
+
+    @app.post("/api/tasks")
+    def task_start(data: materials.Start):
+        if not runner:
+            return error(403, "演示与只读模式不允许调用助手整理知识")
+        return runner.start(data)
+
+    @app.post("/api/tasks/{uid}")
+    def task_command(uid: str, data: tasks.Command):
+        if not runner:
+            return error(403, "当前知识库不允许运行助手任务")
+        return runner.command(uid, data)
+
+    @app.post("/api/organize/preview")
+    def preview_organization(data: Preview):
+        window = Window(**data.model_dump(exclude={"focus", "auto_file"}))
+        return organize.preview(engine, window, data.focus, auto_file=data.auto_file)
+
+    @app.post("/api/notes/{id}/apply-organization")
+    def apply_organization(id: str, data: Version):
+        return detail(organize.apply(engine, id, data.expected))
+
     @app.get("/api/notes/{id}")
     def read(id: str):
-        return detail(store.get(id))
+        note = store.get(id)
+        result = detail(note)
+        if memory.eligible(note) and (note.get("organize_key") or note.get("digest_day")):
+            notes = [n for n in store.all() if n["scope"] == note["scope"] and memory.eligible(n)]
+            record = memory._records(engine, notes, memory._today()).get(id, {})
+            if record.get("sha256") != note["sha256"]:
+                raise Conflict("笔记版本已变化，请刷新")
+            result["reference_check"] = record.get("reference_check")
+        return result
+
+    @app.get("/api/notes/{id}/references/{source_id}")
+    def compare_reference(id: str, source_id: str):
+        return memory.compare_reference(engine, id, source_id)
+
+    @app.post("/api/notes/{id}/recheck")
+    def recheck(id: str, data: Recheck):
+        return detail(memory.recheck(engine, id, data.expected, data.references))
 
     @app.post("/api/notes")
     def create(data: Capture):
@@ -498,11 +638,37 @@ def create_app(
     def resolve(data: Decision):
         return detail(engine.resolve(**data.model_dump()))
 
+    def imported(note, action, indexed):
+        result = {"action": action}
+        if indexed and action in ("imported", "recognized"):
+            try:
+                receipt = governance.apply_new(
+                    engine, {note["id"]: note["sha256"]}, scope=note["scope"], actor="jarvis"
+                )
+                if receipt["changed"]:
+                    note = store.get(note["id"])
+            except (ValueError, OSError):
+                result["warning"] = "已保存资料，自动提取未完成，请在治理中心重试"
+        return {**result, "note": detail(note)}
+
     @app.post("/api/import")
-    async def ingest(request: Request, filename: str):
+    async def ingest(
+        request: Request, filename: str, ocr: bool = False, article: bool = False, indexed: bool = False
+    ):
         content = await request.body()
-        note, action = await run_in_threadpool(engine.ingest, filename, content)
-        return {"note": detail(note), "action": action}
+        note, action = await run_in_threadpool(
+            engine.ingest, filename, content, ocr=ocr, article=article
+        )
+        return await run_in_threadpool(imported, note, action, indexed)
+
+    @app.post("/api/clips")
+    def save_clip(clip: clips.Clip, indexed: bool = True):
+        note, action = engine.clip(clip)
+        return imported(note, action, indexed)
+
+    @app.post("/api/notes/{id}/recognize")
+    def recognize(id: str, data: Version):
+        return imported(engine.recognize(id, data.expected), "recognized", True)
 
     @app.get("/api/notes/{id}/original")
     def original(id: str):

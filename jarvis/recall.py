@@ -23,6 +23,22 @@ _CONTEXT = {
 _SIZE = 260
 
 
+def _windows(body):
+    # Do not attribute a quote to the preceding section or PDF page. For long
+    # paragraphs preserve the overlap and guards against partial Latin words.
+    for paragraph in re.split(r"\n(?:[ \t]*\n+|(?=#{1,6}[ \t]))", body):
+        lines = paragraph.split("\n", 1)
+        if len(lines) > 1 and re.match(r"^#{1,6}\s", lines[0]):
+            yield lines[0][:_SIZE], lines[0][: _SIZE + 1]
+            paragraph = lines[1]
+        for start in range(0, len(paragraph), 200):
+            passage = paragraph[start : start + _SIZE]
+            if passage.strip():
+                yield passage, paragraph[max(0, start - 1) : start + _SIZE + 1]
+            if start + _SIZE >= len(paragraph):
+                break
+
+
 def _lexical(note, words, phrases, tags, anchors):
     labels = {tag.lstrip("#") for tag in _values(note, "tags")}
     if not tags <= labels:
@@ -38,18 +54,17 @@ def _lexical(note, words, phrases, tags, anchors):
     topic = words & _terms(title)
     metadata = words & _terms(" ".join([*labels, *aliases]))
     best = (-1, -1, -1)
-    # Overlap so phrases at a window boundary still have context on both sides.
-    for start in range(0, len(body), 200):
-        passage = body[start : start + _SIZE]
+    excerpt = body[:_SIZE]
+    for passage, guard in _windows(body):
         hits = words & _terms(passage)
         # One extra character on both sides rejects a token cut out of a longer word.
-        if hits and len(body) > _SIZE:
-            hits &= _terms(body[max(0, start - 1) : start + _SIZE + 1])
+        if hits and guard != passage:
+            hits &= _terms(guard)
         literal = sum(p in _text(passage) for p in phrases)
         score = len(topic | metadata | hits), literal, len(hits)
         if score > best:
             best, excerpt = score, passage.strip()
-        if (not words and not phrases) or start + _SIZE >= len(body):
+        if not words and not phrases:
             break
     # A conversational question can contain many filler bigrams. Allow a
     # four-character phrase in one field, never scattered individual hits.
@@ -114,19 +129,33 @@ def _search(notes, query, index, limit):
         if hit:
             score, excerpt, reasons = hit
             matches.append((score, _priority(note), note, excerpt, reasons))
-    rows = [(n, excerpt, why, "direct") for _, _, n, excerpt, why in sorted(matches, reverse=True)]
-    if tags or phrases or not index:
-        return rows, ""
-
-    # A semantic neighbor cannot satisfy an explicit tag or literal phrase filter.
-    extras, warning = related(notes, query, index, limit + len(rows))
+    matches.sort(reverse=True)
+    # The semantic index is optional. Verify its full excerpt against this
+    # caller's snapshot before using it even as a tie breaker.
+    extra, warning = (
+        ([], "") if tags or phrases or not index else related(notes, query, index, limit + len(matches))
+    )
     by_id = {note["id"]: note for note in notes}
-    for hit in extras:
+    support = {}
+    for hit in extra:
         note = by_id.get(hit["id"])
-        excerpt = hit.get("excerpt", "")[:_SIZE]
-        if note and excerpt and excerpt in note["body"]:
-            rows.append((note, excerpt, ["语义相近，需核对原文"], "related"))
-    return rows, warning
+        excerpt = hit.get("excerpt", "")
+        if note and excerpt.strip() and excerpt in note["body"]:
+            support.setdefault(note["id"], (len(support) + 1, excerpt[:_SIZE]))
+    rows = []
+    for position, (score, _, note, excerpt, reasons) in enumerate(matches, 1):
+        # Reciprocal rank fusion only within the same lexical coverage and
+        # field priority. Never promote a neighbor over a direct match.
+        semantic = support.pop(note["id"], None)
+        combined = 1 / (60 + position)
+        if semantic:
+            combined += 1 / (60 + semantic[0])
+            reasons.append("语义与关键词同时匹配")
+        rows.append(((score, combined), (note, excerpt, reasons, "direct")))
+    result = [row for _, row in sorted(rows, key=lambda r: r[0], reverse=True)]
+    for uid, (_, excerpt) in support.items():
+        result.append((by_id[uid], excerpt, ["语义相近，需核对原文"], "related"))
+    return result, warning
 
 
 def rank(notes, query, *, limit=6, index=None):

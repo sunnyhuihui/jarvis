@@ -11,6 +11,7 @@ from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
 
 from .backup import _CONTENT, _ORIGINAL, _write
 from .journal import PROGRESS
+from .ledger import PATH as GOVERNANCE
 from .store import ORIGINALS, Store
 
 try:
@@ -105,7 +106,7 @@ def _manifest(archive):
         ):
             raise ValueError("备份中存在不安全或重复的文件")
         paths.add(path)
-        if path in (PROGRESS, Path("HOME.md")):
+        if path in (PROGRESS, GOVERNANCE, Path("HOME.md")):
             continue
         if path.parts[0] not in _CONTENT or any(p.startswith((".", "~$")) for p in path.parts):
             raise ValueError("备份包含范围外的路径")

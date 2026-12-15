@@ -29,7 +29,7 @@ def signature(n):
 
 
 def visible(note):
-    return note["status"] == "active" and note["type"] != "source"
+    return note["status"] == "active" and note["type"] != "source" and not note.get("duplicate_of")
 
 
 def brief(note):
@@ -53,7 +53,15 @@ def brief(note):
         "source_ref",
         "fact_key",
         "filename",
+        "recognition",
+        "web_url",
         "permalink",
+        "duplicate_of",
+        "organize_action",
+        "organize_mode",
+        "organize_from",
+        "organize_until",
+        "organize_category",
     )
     item = {k: str(note[k]) for k in fields if note.get(k) is not None}
     item.update(
@@ -65,6 +73,14 @@ def brief(note):
         tags=[str(t) for t in note.get("tags") or []],
         excerpt=re.sub(r"\s+", " ", note["body"][:240]).strip(),
     )
+    if note.get("filed"):
+        item["filed"] = True
+        if note.get("redundant"):
+            item["redundant"] = True
+    if note.get("extracts"):
+        item["indexed"] = True
+    if note.get("organized_category"):
+        item["organized"] = True
     return item
 
 
@@ -72,6 +88,7 @@ def detail(note):
     return dict(
         brief(note),
         body=note["body"],
+        extracts=note.get("extracts", []),
         sources=note.get("sources", []),
         aliases=note.get("aliases", []),
         recorded_at=note.get("recorded_at"),
@@ -113,6 +130,18 @@ class Engine:
         return {"mode": result["mode"], "warning": result["warning"]}
 
     def _issues(self, notes):
+        # A pending rewrite or summary often quotes the original verbatim.
+        # Its evidence is checked against the source version by governance.
+        notes = [
+            n
+            for n in notes
+            if not n.get("filed")
+            and not n.get("duplicate_of")
+            and not (
+                n["status"] == "needs-review"
+                and (n.get("digest_day") or n.get("organize_key") and n.get("organize_action"))
+            )
+        ]
         by_id = {n["id"]: n for n in notes}
         pairs = {}
         candidates = insights.issues(notes) + distill.contradictions(notes)["issues"]
@@ -127,17 +156,29 @@ class Engine:
         return list(pairs.values())
 
     def snapshot(self):
+        from . import memory
+
         notes = sorted(self.store.all(), key=lambda n: str(n["modified"]), reverse=True)
         live = [n for n in notes if visible(n)]
         references = {n.get("source_ref") for n in live}
         waiting = [
             n["id"]
             for n in notes
-            if n["status"] == "needs-review"
-            or (n["status"] == "source" and n.get("needs_distillation") and n["id"] not in references)
+            if (n["status"] == "needs-review" and not n.get("filed"))
+            or (n["status"] == "source" and not n.get("extracts") and n["id"] not in references)
         ]
+        day = memory._today()
+        eligible = [n for n in live if memory.eligible(n)]
+        if any(n.get("organize_key") or n.get("digest_day") for n in eligible):
+            states = memory._records(self, eligible, day).values()
+        else:
+            states = (memory._state(n, day) for n in eligible)
+        due = sum(
+            r["state"] == "due" and not r.get("reference_check", {}).get("blocked") for r in states
+        )
         return {
             "notes": [brief(n) for n in notes],
+            "verificationDue": due,
             "edges": insights.graph(live),
             "issues": self._issues(notes),
             "waiting": waiting,
@@ -230,11 +271,42 @@ class Engine:
             folder = "02-memory/profile" if fact or personal else FOLDERS[domain]
             return self.store.create(title, body, meta, folder), "created"
 
-    def ingest(self, filename, data):
+    def clip(self, clip):
+        from .clips import document
+
+        data, doc = document(clip)
+        return self._source("网页摘录.json", data, doc)
+
+    def recognize(self, uid, expected):
+        n = self.store.get(uid)
+        if (
+            n["status"] != "source"
+            or n["sha256"] != expected
+            or n.get("recognition")
+            or "仅存储原件，未识别图片内容" not in n["body"]
+            or Path(n.get("filename", "")).suffix.lower() not in (".png", ".jpeg", ".jpg", ".webp")
+        ):
+            raise Conflict("当前资料无法重新识别，请核对版本")
+        data = self.store.verify_original(n).read_bytes()
+        if hashlib.sha256(data).hexdigest() != n.get("content_sha256"):
+            raise Conflict("图片原件已经变化，请核对版本")
+        doc = extract(n["filename"], data, ocr=True)
+        if doc.get("recognition") != "ocr":
+            raise ValueError("图片中没有识别到清晰文字，已保留原件")
+        with self.store.transaction():
+            current = self.store.get(uid)
+            return self.store._replace(
+                current, expected, {**current, **{k: doc[k] for k in ("body", "summary", "recognition")}}
+            )
+
+    def ingest(self, filename, data, *, ocr=False, article=False):
         if len(data) > MAX_BYTES:
             raise ValueError("单个文件不能超过 20 MiB")
+        doc = extract(filename, data, ocr=ocr, article=article)
+        return self._source(filename, data, doc)
+
+    def _source(self, filename, data, doc):
         digest = hashlib.sha256(data).hexdigest()
-        doc = extract(filename, data)
         with self.store.transaction():
             for n in self.store.all():
                 if n.get("content_sha256") == digest and n["type"] == "source":
@@ -255,7 +327,8 @@ class Engine:
                 "type": "source",
                 "evidence": "document-snapshot",
                 "scope": "import",
-                "sources": [path],
+                "sources": [path, *([doc["web_url"]] if doc.get("web_url") else [])],
+                **{k: doc[k] for k in ("recognition", "web_url") if k in doc},
                 "original_file": path,
                 "needs_distillation": True,
                 "tags": doc["tags"],
@@ -266,6 +339,11 @@ class Engine:
     def edit(self, id, expected, changes):
         with self.store.transaction():
             note = self.store.get(id)
+            if note.get("organize_key") and changes.get("status") == "active":
+                if note["status"] == "needs-review":
+                    raise Conflict("请在整理建议中核对原文版本并应用")
+                if note.get("reviewed_at") and note.get("organize_action") in ("classify", "revise"):
+                    raise Conflict("建议已应用，请从原笔记的版本历史恢复")
             if note["type"] == "source" and set(changes) - {"starred", "status"}:
                 raise ValueError("保留资料原文，请提炼为笔记后编辑")
             if changes.keys() & {"body", "title", "tags"}:

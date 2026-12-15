@@ -9,7 +9,11 @@ root = Path(__file__).resolve().parents[1]
 version = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
 package = root / "jarvis"
 static = package / "static"
-sources = [*package.glob("*.py"), *(p for p in static.rglob("*") if p.is_file())]
+sources = [
+    *package.glob("*.py"),
+    *package.glob("*.swift"),
+    *(p for p in static.rglob("*") if p.is_file()),
+]
 expected = {p.relative_to(root).as_posix(): p for p in sources}
 for name in ("index.html", "jarvis.svg", "THIRD_PARTY.md", "LOBE_ICONS_LICENSE.txt"):
     if not (static / name).is_file():

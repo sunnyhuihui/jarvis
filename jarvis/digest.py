@@ -30,7 +30,7 @@ def _existing(notes, day, scope):
 
 def _recent(engine, now, scope):
     for n in memory.available(engine):
-        if n.get("digest_day") or (scope is not None and n["scope"] != scope):
+        if n.get("digest_day") or n.get("organize_key") or (scope is not None and n["scope"] != scope):
             continue
         changed = _stamp(n.get("modified"))
         if not changed or not now - timedelta(days=1) < changed <= now:

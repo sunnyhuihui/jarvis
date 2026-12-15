@@ -9,6 +9,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from .journal import PROGRESS
+from .ledger import PATH as GOVERNANCE
 from .store import LAYERS, ORIGINALS, Store
 
 _CONTENT = {*LAYERS, "90-sources", "99-archive"}
@@ -60,7 +61,7 @@ def _write(store, archive):
             files = [f for f in files if f == "HOME.md"]
         elif folder == PROGRESS.parent:
             dirs.clear()
-            files = [f for f in files if f == PROGRESS.name]
+            files = [f for f in files if f in (PROGRESS.name, GOVERNANCE.name)]
         elif folder == ORIGINALS:
             dirs.clear()
         else:
@@ -75,9 +76,9 @@ def _write(store, archive):
             if original:
                 if not _ORIGINAL.fullmatch(name):
                     continue
-            elif relative != PROGRESS and not name.endswith(".md"):
+            elif relative not in (PROGRESS, GOVERNANCE) and not name.endswith(".md"):
                 continue
-            if relative != PROGRESS and any(
+            if relative not in (PROGRESS, GOVERNANCE) and any(
                 part.startswith((".", "~$")) or re.search(r"[\\:\x00-\x1f]", part)
                 for part in relative.parts
             ):

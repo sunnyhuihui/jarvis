@@ -1,6 +1,7 @@
 """Validate the macOS binary with a disposable vault and hidden WebKit window."""
 
 import json
+import plistlib
 import shlex
 import socket
 import subprocess
@@ -9,8 +10,9 @@ import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from install import BUNDLE, install
+
 APP = Path(sys.argv[1]).absolute()
-BINARY = APP / "Contents/MacOS/Jarvis" if APP.is_dir() else APP
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -45,6 +47,40 @@ def check(config_file, settings, *, should_pass=True):
 
 with TemporaryDirectory(prefix="jarvis-desktop-") as root:
     test = Path(root).resolve()
+    if APP.suffix == ".zip":
+        # Exercise the real installer under a disposable home, including legacy layout migration.
+        target = install(APP, test)
+        info = plistlib.loads((target / "Contents/Info.plist").read_bytes())
+        version = info["CFBundleShortVersionString"]
+        assert info["CFBundleIdentifier"] == BUNDLE
+        assert info["CFBundleName"] == info["CFBundleDisplayName"] == target.stem == f"Jarvis {version}"
+        old = target.parent / f"Jarvis-{version}"
+        old.mkdir()
+        target.rename(old / "Jarvis.app")
+        target.mkdir()
+        try:
+            install(APP, test)
+        except ValueError:
+            assert (old / "Jarvis.app").is_dir()
+        else:
+            raise AssertionError("Installer must refuse an occupied destination")
+        target.rmdir()
+        unrelated = target.parent / "Jarvis.app"
+        unrelated.mkdir()
+        assert install(APP, test) == install(APP, test) == target
+        assert unrelated.is_dir() and not old.exists()
+        backups = test / "Library/Application Support/Jarvis/desktop-backups"
+        assert len(list(backups.glob("*.zip"))) == 1
+        print(f"PASS: versioned Jarvis {version}, legacy migration and idempotent install")
+        APP = target
+    BINARY = APP / "Contents/MacOS/Jarvis" if APP.is_dir() else APP
+    if APP.is_dir():
+        helper = APP / "Contents/Helpers/Recognize"
+        for tool in (BINARY, helper):
+            subprocess.run(["xcrun", "lipo", tool, "-verify_arch", "arm64", "x86_64"], check=True)
+        subprocess.run(["/usr/bin/codesign", "--verify", "--strict", helper], check=True)
+        assert subprocess.run([helper], input=b"invalid image", timeout=20, check=False).returncode == 2
+        print("PASS: universal app and signed offline OCR helper")
     vault = test / "测试 库"
     vault.mkdir()
     alias = test / "alias"

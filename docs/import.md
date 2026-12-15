@@ -17,10 +17,33 @@
 | --- | --- | --- |
 | MD、Markdown、TXT、LOG、CSV、TSV、JSON | 原始文本，保留换行和缩进 | 默认 UTF-8，支持带 BOM 的 UTF-16。TXT、CSV、TSV 也尝试 GB18030。JSON 需能解析 |
 | Python、JavaScript、TypeScript、Go、Rust、Java、SQL 等 | 原始代码与语言标签 | 只作文本保存。完整后缀集合见 [EXTENSIONS](../jarvis/ingest.py) |
-| PDF | 按页提取文本层 | 最多 300 页。加密文档需先解密，扫描件需先在本地做 OCR，多栏阅读顺序可能有误 |
+| PDF | 逐页提取文本，保留页码，可选在本机识别无文字的扫描页 | 最多 300 页，每次最多识别 50 张扫描页。加密文档需先解密，多栏阅读顺序可能有误 |
 | DOCX、PPTX | 正文段落、幻灯片文字，按内部编号读取 | 省略排版、图片、页眉页脚和放映备注。实际播放顺序可能不同 |
 | XLSX | 文本、共享字符串、单元格值和已缓存的计算结果，按内部编号读取工作表 | 不计算公式，日期可能为序列号，省略样式、图表及空行位置。隐藏的单元格也可能被读取 |
-| PNG、JPG、JPEG、WebP | 图片格式、像素宽高及附件原件 | 最多 4000 万像素，不做 OCR 或视觉理解 |
+| PNG、JPG、JPEG、WebP | 像素宽高、附件原件，可选 macOS 本机 OCR | 最多 4000 万像素，文字识别结果需要核对 |
+| WAV、MP3、M4A、FLAC、OGG、AAC | 本地语音转写，保留时间段 | 需要 voice 扩展和离线模型，最长 30 分钟 |
+| HTML | 默认作为文本，可选离线正文提取 | 不加载外链、不执行脚本。动态网页请用选段剪藏 |
+
+## 一次导入多份资料
+
+在「导入 → 本地文件」检查「本机处理」选项后多选或拖入文件。默认在组件可用时识别图片和扫描页，并尝试在「智能整理 → 整理成果」建立原句摘录。摘录支持按批撤销。已导入但未识别的图片可在资料详情重新识别，期间有编辑时需重新打开。识别出的姓名、日期、术语和数字应与原件核对。
+
+- macOS 桌面程序自带视觉识别组件。独立服务可使用 Xcode Command Line Tools 中的 Swift，或在启动服务前指定 `JARVIS_VISION_HELPER` 指向可信的绝对路径。其他系统可保存图片与提取 PDF 文本层。
+- 录音需要安装同版本的 `voice` 扩展。本地模型使用 CTranslate2 格式，目录需包含 `config.json`、`tokenizer.json` 和 `model.bin`。Jarvis 也会检查本机已有的 `Systran/faster-whisper-small` 快照。不会自动下载模型。下例假定本地已有模型和安装包。
+
+```sh
+python -m pip install './jarvis_local_kb-0.12.0-py3-none-any.whl[voice]'
+export JARVIS_WHISPER_MODEL="$HOME/models/faster-whisper-small"
+jarvis --vault "$HOME/Jarvis" import "./访谈.m4a"
+jarvis --vault "$HOME/Jarvis" import "./扫描件.pdf" --ocr
+jarvis --vault "$HOME/Jarvis" import "./文档.html" --article
+```
+
+## 网页剪藏
+
+在「导入 → 网页剪藏」粘贴网页地址、标题和选中文字。也可将面板内的代码保存为浏览器书签，选中文字后点击书签，再回到 Jarvis 粘贴并检查内容。书签只把当前选段、标题和地址写入剪贴板，不访问本机知识库。
+
+Jarvis 保存选段和经过整理的 HTTP 或 HTTPS 地址，不主动访问目标网址。地址中常见的内容编号可保留，跟踪参数与片段会被移除。部分网站的链接可能因此无法恢复原位置。保存前请移除隐私、账户和访问凭证。
 
 ## 遇到导入错误时
 

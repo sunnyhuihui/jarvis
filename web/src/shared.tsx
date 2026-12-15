@@ -33,14 +33,29 @@ export type Note = {
   reviewed_at?: string
   attachment: boolean
   filename?: string
+  recognition?: 'pdf' | 'pdf-ocr' | 'ocr' | 'voice' | 'html'
+  web_url?: string
   evidence: string
   summary?: string
+  filed?: boolean
+  redundant?: boolean
+  duplicate_of?: string
+  organized?: boolean
+  indexed?: boolean
   source_ref?: string
   fact_key?: string
   as_of?: string
+  organize_action?: 'summary' | 'guide' | 'merge' | 'classify' | 'revise'
+  organize_mode?: 'incremental' | 'initialize' | 'rebuild'
+  organize_from?: string
+  organize_until?: string
+  organize_category?: Cat
 }
+export type ReferenceCheck = { blocked: boolean; changed: string[]; carried: string[] }
 export type Full = Note & {
+  reference_check?: ReferenceCheck | null
   body: string
+  extracts?: string[]
   sources: string[]
   recorded_at?: string
   original_status?: string
@@ -72,20 +87,37 @@ export type Workspace = {
   semantic: boolean
   semanticWarning: string
   version: string
+  governanceVersion: string
+  verificationDue: number
   vault: string
   demo: boolean
   connectionsEnabled: boolean
+  media: { ocr: boolean; voice: boolean }
   extensions: string[]
   watch: null | { folder: string; imported: number; duplicates: number; errors: string[] }
 }
 export type Result = {
+  warning?: string
   note: Full
   action: 'created' | 'duplicate' | 'imported' | 'corrected' | 'repaired'
 }
-export type Open = (id: string) => void
-export const active = (n: Note) => n.status === 'active' && n.type !== 'source'
+export type Anchor = {
+  excerpt: string
+  sha256?: string
+  location?: {
+    line: number
+    end_line: number
+    heading: string
+    page: number | null
+    repeated: boolean
+  } | null
+}
+export type Open = (id: string, anchor?: Anchor) => void
+export const active = (n: Note) => n.status === 'active' && n.type !== 'source' && !n.duplicate_of
 export const date = (s: string) => s?.replace('T', ' ').slice(0, 16)
 export function label(n: Note) {
+  if (n.duplicate_of) return '已折叠副本'
+  if (n.filed) return '整理参考'
   return n.status === 'archived'
     ? '已归档'
     : n.type === 'source'

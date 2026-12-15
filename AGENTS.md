@@ -14,6 +14,11 @@
 | 思考等级、选模 | web/src/ModelPicker.tsx、jarvis/clients.py | test_clients.py、test_models.py |
 | WorkBuddy 授权失败 | jarvis/clients.py、web/src/ModelSettings.tsx | test_workbuddy.py |
 | 长期记忆、跨助手写入、每日整理 | jarvis/memory.py、jarvis/capture.py、jarvis/digest.py | test_memory.py、test_capture.py、test_digest.py |
+| 初始化、全量重构、增量整理 | jarvis/selection.py、jarvis/organize.py、web/src/Guide.tsx | test_selection.py、test_organize.py、test_mcp.py |
+| 健康度、自动收纳与撤销 | jarvis/governance.py、jarvis/ledger.py、web/src/Governance.tsx | test_governance.py、test_evidence.py |
+| 引用定位、检索评测、个人画像 | jarvis/passages.py、jarvis/memory.py、jarvis/growth.py | test_passages.py、test_evidence.py、test_growth.py |
+| 图片、扫描件、网页和录音 | jarvis/ingest.py、jarvis/media.py、jarvis/clips.py、jarvis/Recognize.swift | test_media.py、macos/test.py |
+| 整理任务与断点 | jarvis/materials.py、jarvis/tasks.py、web/src/Tasks.tsx | test_tasks.py、test_selection.py |
 | 发布验收 | docs/release.md、docs/storage.md、.github/workflows/ci.yml | test_runtime.py、test_consistency.py |
 
 ## 复现与交付
