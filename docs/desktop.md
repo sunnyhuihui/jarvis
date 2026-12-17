@@ -7,20 +7,20 @@
 1. 按项目 README 安装同版本的 Jarvis wheel。默认查找 `~/.jarvis-env/bin/jarvis`，也可以使用源码安装后的 `.venv/bin/jarvis`。
 2. 用下方的[安装和升级](#安装和升级)命令安装，在「应用程序」中打开带版本号的 Jarvis。若选择手动安装，解压 ZIP 后将应用移到「应用程序」，自行检查并收起旧版。
 3. 第一次打开时选择知识库根目录。试用时可新建空目录。找不到默认命令时，选择已安装环境里的 `bin/jarvis`。仅选择自己信任的可执行文件。
-4. 把资料拖入窗口，或用「导入」选择文件。资料详情里的「下载原件」会打开系统保存面板，建议使用新文件名。
+4. 把资料拖到侧栏导入区，或用「导入」选择文件。在「知识问答」区拖放文件或粘贴截图会添加到当前问题。详见[附件、静态 HTML 和图片](multimodal.md)。下载原件时建议使用新文件名。
 
 按 ⌘K 搜索、⌘J 新建笔记、⌘R 重新连接。⌘W 关闭窗口并退出应用，⌘Q 同样可退出。打开外部网页链接前会先询问，确认后交给默认浏览器。
 
 ## 安装和升级
 
-桌面 ZIP、应用文件、窗口标题和「关于」菜单均显示桌面版本，例如 `Jarvis 0.12.0.app`。知识库设置中还会显示正在运行的服务版本。升级前请先保存工作、退出桌面端，更新同一 Python 环境中的 wheel。若你另行启动了本地服务，请重新启动它。
+从 0.13.0 起，窗口控制、页面标题和操作按钮位于同一排。可从空白处拖动窗口。桌面 ZIP、应用文件和「关于」菜单显示桌面版本，例如 `Jarvis 0.13.0.app`。侧栏底部和知识库设置显示服务版本。升级前请先保存工作、退出桌面端，更新同一 Python 环境中的 wheel。若你另行启动了本地服务，请重新启动它。
 
-解压 [v0.12.0 完整包](https://github.com/sunnyhuihui/jarvis/releases/download/v0.12.0/Jarvis-0.12.0-release.zip)，进入含有 `SHA256SUMS` 的目录。按 [README](../README.md#快速开始) 安装同版本的 wheel 后，运行以下命令。安装器会将应用放在 `~/Applications/`。桌面预览采用临时签名，尚未经过 Apple 公证。
+解压完整包，进入含有 `SHA256SUMS` 的目录。按[安装步骤](multimodal.md#运行这个版本)安装同版本 wheel 后运行以下命令。示例使用 0.13.0，使用[其他发布包](https://github.com/sunnyhuihui/jarvis/releases)时替换对应版本号。安装器会将应用放在 `~/Applications/`。桌面预览采用临时签名，尚未经过 Apple 公证。
 
 ```sh
 shasum -a 256 -c SHA256SUMS
-"$HOME/.jarvis-env/bin/python" macos/install.py Jarvis-0.12.0-macos-universal.zip
-open "$HOME/Applications/Jarvis 0.12.0.app"
+"$HOME/.jarvis-env/bin/python" macos/install.py Jarvis-0.13.0-macos-universal.zip
+open "$HOME/Applications/Jarvis 0.13.0.app"
 ```
 
 如果你使用其他虚拟环境，把命令中的 Python 路径改为相应环境的 `bin/python`。
