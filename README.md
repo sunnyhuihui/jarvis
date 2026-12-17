@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/cover.svg" alt="Jarvis · 你和 AI 助手共用的本地 Markdown 知识库" width="100%"></p>
 
 <p align="center">
-  <a href="https://github.com/sunnyhuihui/jarvis/releases/tag/v0.12.0"><img src="https://img.shields.io/badge/release-v0.12.0-e96132" alt="v0.12.0"></a>
+  <a href="https://github.com/sunnyhuihui/jarvis/releases/tag/v0.15.0"><img src="https://img.shields.io/badge/release-v0.15.0-e96132" alt="v0.15.0"></a>
   <a href="https://github.com/sunnyhuihui/jarvis/actions/workflows/ci.yml"><img src="https://github.com/sunnyhuihui/jarvis/actions/workflows/ci.yml/badge.svg?branch=main" alt="Verify Jarvis"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3971a5" alt="Python 3.11+">
   <a href="docs/agents.md"><img src="https://img.shields.io/badge/MCP-stdio-7764b5" alt="MCP over stdio"></a>
@@ -25,6 +25,14 @@
 
 ![临时演示库里的项目、学习、代码和生活笔记自动连成知识图谱](docs/graph.png)
 
+## 0.15.0 · 找到那张图，对照几份文件
+
+只记得一张图里有月亮和山？在「资料库」搜图注或已识别的文字。启用可选的 [Chinese-CLIP 画面检索](docs/multimodal.md#启用本机画面检索)，没有文字的图片也能用中文描述来找。选一张图找相似画面，或者把它关联到笔记，下次问到这篇笔记时就能看到原图。
+
+![资料库里的图片、文档与对比提问，使用虚构资料](docs/materials.png)
+
+试试把 [完整包](https://github.com/sunnyhuihui/jarvis/releases/download/v0.15.0/Jarvis-0.15.0-release.zip) 里的 `观测计划.txt` 和 `变更通知.txt` 一起拖进「知识问答」。选择「本地摘录」，问「集合有什么变化？」。两份文件的时间和入口不同，地点相同。点表格里的取值就能核对那一行。[对照表、引用和隐私说明](docs/multimodal.md#对比多份资料)
+
 ## 0.14.0 · 把需要你判断的区别标出来
 
 两份行程里，集合时间一个写 18:30，一个写 19:30。打开「智能整理 → 深度检查」，核对原句和日期，再决定分开保留、选一份或编辑合并稿。也能找不同标题下的重复笔记，设置 30 到 365 天的时效提醒。合并后可在「操作记录」撤销。[检查范围与本机语义查重](docs/governance.md#深度检查)
@@ -39,11 +47,9 @@
 
 附件默认只用于本轮。想一起查旧笔记，勾选「结合知识库」。发送给外部模型前可以展开核对材料。觉得回答值得留，就编辑后「存为建议」。支持[本地摘录、截图识别、看图问答与静态网页预览](docs/multimodal.md)。
 
-**版本说明**　当前源码为 0.14.0，可按下方源码步骤运行。下方 v0.12.0 下载链接对应上一版，不包含聊天附件和深度检查功能。
-
 ## 从一堆笔记到可以复用的经验
 
-**[下载 v0.12.0 完整包](https://github.com/sunnyhuihui/jarvis/releases/download/v0.12.0/Jarvis-0.12.0-release.zip)** · [更新说明](https://github.com/sunnyhuihui/jarvis/releases/tag/v0.12.0) · [macOS 安装与升级](docs/desktop.md)
+**[下载 v0.15.0 完整包](https://github.com/sunnyhuihui/jarvis/releases/download/v0.15.0/Jarvis-0.15.0-release.zip)** · [更新说明](https://github.com/sunnyhuihui/jarvis/releases/tag/v0.15.0) · [macOS 安装与升级](docs/desktop.md)
 
 打开[智能整理](docs/governance.md)，看哪些资料还没整理、哪些原文已变化、哪些记忆能用于问答。点「一键治理」在本机摘录原句、收纳参考稿、调整展示分类、折叠副本。觉得不合适，到「操作记录」撤销本批。
 
@@ -89,13 +95,13 @@
 
 Jarvis 支持 **macOS 和 Linux**，界面为简体中文。搜索、图谱和原文问答可以离线用，无需注册、API Key 或下载模型。
 
-准备 **Python 3.11+**，解压 [Jarvis 0.12.0 完整包](https://github.com/sunnyhuihui/jarvis/releases/download/v0.12.0/Jarvis-0.12.0-release.zip)，进入含有 `SHA256SUMS` 的目录。以下命令会校验包内文件，安装自带网页的 wheel、MCP 和加密备份扩展，并启动临时演示库。首次安装需要联网下载依赖。
+准备 **Python 3.11+**，解压 [Jarvis 0.15.0 完整包](https://github.com/sunnyhuihui/jarvis/releases/download/v0.15.0/Jarvis-0.15.0-release.zip)，进入含有 `SHA256SUMS` 的目录。以下命令会校验包内文件，安装自带网页的 wheel、MCP 和加密备份扩展，并启动临时演示库。首次安装需要联网下载依赖。
 
 ```sh
 shasum -a 256 -c SHA256SUMS
 python3 -m venv "$HOME/.jarvis-env"
 source "$HOME/.jarvis-env/bin/activate"
-python -m pip install './jarvis_local_kb-0.12.0-py3-none-any.whl[mcp,crypto]'
+python -m pip install './jarvis_local_kb-0.15.0-py3-none-any.whl[mcp,crypto]'
 jarvis demo --open
 ```
 
@@ -128,7 +134,7 @@ jarvis --vault "$HOME/Jarvis" import "./会议纪要.docx"
 
 ```sh
 shasum -a 256 -c SHA256SUMS
-python -m pip install './jarvis_local_kb-0.12.0-py3-none-any.whl[mcp,crypto]'
+python -m pip install './jarvis_local_kb-0.15.0-py3-none-any.whl[mcp,crypto]'
 ```
 
 从源码构建需要 [uv](https://docs.astral.sh/uv/)、Node.js 24 和 npm。源码压缩包不含编译后的网页，请先构建前端。
@@ -215,6 +221,7 @@ jarvis --vault "$VAULT" mcp --config codex
 | 目标 | 从这里开始 |
 | --- | --- |
 | 粘贴截图、上传文件、读图、预览 HTML | [多模态问答与附件隐私](docs/multimodal.md) |
+| 找图片、对比文档、在图谱里打开原件 | [资料库与跨文档问答](docs/multimodal.md#查找资料与关联笔记) |
 | 检查健康度、让助手归纳 | [一键治理、批量撤销、助手任务](docs/governance.md) · [定时整理](docs/journal.md#让助手定时总结) |
 | 记笔记、整理双链 | ⌘/Ctrl + J 新建，⌘/Ctrl + K 搜索。了解[分类与问答](docs/insights.md)、[文件格式和迁移](docs/storage.md) |
 | 把资料变成可引用的笔记 | [导入文档、图片、录音或剪藏网页](docs/import.md) · [核对提炼稿](docs/distill.md) · [自动收件](docs/watch.md) |

@@ -12,6 +12,8 @@
 | 知识库计数、项目追问 | jarvis/assistant.py、jarvis/memory.py | test_assistant.py、test_recall.py |
 | 流式会话历史 | web/src/Chat.tsx、jarvis/conversations.py | test_conversations.py |
 | 聊天附件、图片、外发预览 | web/src/useChatFiles.ts、jarvis/chat_files.py、jarvis/api.py | test_chat_files.py、test_clients.py、test_models.py |
+| 资料库、画面检索、图文关联 | jarvis/library.py、jarvis/image_model.py、web/src/MaterialLibrary.tsx、web/src/MaterialLinks.tsx | test_library.py |
+| 跨文件对照与引用 | jarvis/file_passages.py、web/src/AnswerText.tsx、web/src/ChatFiles.tsx | test_file_passages.py、test_chat_files.py |
 | HTML 预览、Markdown、图像引用 | web/src/AnswerText.tsx、web/src/CodeBlock.tsx、web/src/staticHtml.ts | web/tests/staticHtml.test.mjs、test_chat_files.py |
 | 多媒体治理与原图 | web/src/MediaQueue.tsx、jarvis/engine.py、jarvis/governance.py | test_chat_files.py、test_governance.py、test_ingest.py |
 | 思考等级、选模 | web/src/ModelPicker.tsx、jarvis/clients.py | test_clients.py、test_models.py |
