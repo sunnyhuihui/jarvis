@@ -1,4 +1,4 @@
-"""Text-only chat through the local Codex app server and WorkBuddy's bundled ACP client."""
+"""Tool-free chat through the local Codex app server and WorkBuddy's bundled ACP client."""
 
 import json
 import os
@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import threading
 import time
+from base64 import b64encode
 from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -147,17 +148,22 @@ class _RPC:
         self.process = process
         self.cwd = cwd
         self.seq = 0
+        self.frame_limit = 2**20
 
     def send(self, method, params=None):
         message = {"jsonrpc": "2.0", "method": method}
         if params is not None:
             self.seq += 1
             message.update(id=self.seq, params=params)
-        self.process.stdin.write(json.dumps(message, ensure_ascii=False).encode() + b"\n")
+        payload = json.dumps(message, ensure_ascii=False).encode() + b"\n"
+        # A userMessage event can echo the entire image input before the first delta.
+        if method in ("turn/start", "session/prompt"):
+            self.frame_limit = 2**20 + len(payload)
+        self.process.stdin.write(payload)
         self.process.stdin.flush()
 
     def receive(self):
-        line = self.process.stdout.readline(2**20)
+        line = self.process.stdout.readline(self.frame_limit)
         if not line or not line.endswith(b"\n"):
             raise ClientError("客户端超时或已退出，请重新检测授权")
         message = json.loads(line)
@@ -190,6 +196,8 @@ def _workbuddy_init(rpc):
         except json.JSONDecodeError:
             continue
         if response.get("id") == rpc.seq and "result" in response:
+            caps = response["result"].get("agentCapabilities", {})
+            rpc.image_input = caps.get("promptCapabilities", {}).get("image") is True
             return
     raise ClientError("WorkBuddy 未完成握手，请检查桌面版和 Node.js 版本")
 
@@ -367,18 +375,25 @@ def _discover(rpc, provider):
         rows = rpc.call("model/list", {"limit": 100})["data"]
         return _models(sorted(rows, key=lambda m: not m.get("isDefault")), "model"), rows
     session = rpc.call("session/new", {"cwd": rpc.cwd, "mcpServers": []})
+    session["image_input"] = getattr(rpc, "image_input", False)
     return _models(session["models"]["availableModels"], "modelId"), session
 
 
 def _model_options(provider, models, session):
     if provider == "workbuddy":
-        return _workbuddy_options(models, session)
+        return {
+            **_workbuddy_options(models, session),
+            "vision": models if session.get("image_input") else [],
+        }
     labels, efforts, defaults = {}, {}, {}
+    vision = []
     for row in session:
         model = row.get("model")
         if model not in models or row.get("hidden") or row.get("disabled"):
             continue
         labels[model] = (row.get("displayName") or model)[:160]
+        if isinstance(row.get("inputModalities"), list) and "image" in row["inputModalities"]:
+            vision.append(model)
         levels = [
             item["reasoningEffort"]
             for item in row.get("supportedReasoningEfforts") or []
@@ -388,10 +403,10 @@ def _model_options(provider, models, session):
             efforts[model] = levels
             if row.get("defaultReasoningEffort") in levels:
                 defaults[model] = row["defaultReasoningEffort"]
-    return {"labels": labels, "efforts": efforts, "defaults": defaults}
+    return {"labels": labels, "efforts": efforts, "defaults": defaults, "vision": vision}
 
 
-def _codex_answer(rpc, model, system, text, effort=""):
+def _codex_answer(rpc, model, system, text, effort="", images=()):
     thread = rpc.call(
         "thread/start",
         {
@@ -415,6 +430,10 @@ def _codex_answer(rpc, model, system, text, effort=""):
     if inventory.get("nextCursor") or any(row["tools"] for row in inventory["data"]):
         raise ClientError("此 Codex 会话仍启用了工具，已停止发送")
     params = {"threadId": uid, "input": [{"type": "text", "text": text}]}
+    for image in images:
+        params["input"].append(
+            {"type": "image", "url": "data:image/jpeg;base64," + b64encode(image).decode()}
+        )
     if effort:
         params["effort"] = effort
     rpc.send("turn/start", params)
@@ -469,7 +488,7 @@ def _workbuddy_options(models, session):
     return {"labels": labels, "efforts": efforts, "defaults": defaults}
 
 
-def _workbuddy_answer(rpc, session, model, text, effort=""):
+def _workbuddy_answer(rpc, session, model, text, effort="", images=()):
     if session["models"]["currentModelId"] != model:
         raise ClientError("WorkBuddy 未使用所选模型，请重新检测")
     uid = session["sessionId"]
@@ -479,7 +498,10 @@ def _workbuddy_answer(rpc, session, model, text, effort=""):
         )
         if _thought_level(settings.get("configOptions", [])).get("currentValue") != effort:
             raise ClientError("WorkBuddy 未应用所选思考强度，请刷新模型")
-    rpc.send("session/prompt", {"sessionId": uid, "prompt": [{"type": "text", "text": text}]})
+    prompt = [{"type": "text", "text": text}]
+    for image in images:
+        prompt.append({"type": "image", "mimeType": "image/jpeg", "data": b64encode(image).decode()})
+    rpc.send("session/prompt", {"sessionId": uid, "prompt": prompt})
     while True:
         event = rpc.receive()
         if event.get("id") == rpc.seq:
@@ -667,7 +689,7 @@ class Clients:
                     _initial("workbuddy"), checked=True, can_prompt=False, message=_WB_LOGIN
                 )
 
-    def stream(self, provider, model, system, data, *, effort=""):
+    def stream(self, provider, model, system, data, *, effort="", images=()):
         if provider not in _NAMES or not isinstance(model, str) or not _MODEL.fullmatch(model):
             raise ClientError("请选择可用模型")
         with _connection(provider, system=system, model=model, timeout=120) as rpc:
@@ -681,14 +703,16 @@ class Clients:
             if model not in models:
                 raise ClientError("所选模型不可用，请重新检测")
             options = _model_options(provider, models, session)
+            if images and model not in options["vision"]:
+                raise ClientError("客户端没有声明图像输入能力，请关闭看图或重新检测模型")
             if effort and effort not in options.get("efforts", {}).get(model, []):
                 raise ClientError("所选模型不支持此思考等级，请刷新模型")
             text = json.dumps(data, ensure_ascii=False)
             if provider == "codex":
-                yield from _codex_answer(rpc, model, system, text, effort)
+                yield from _codex_answer(rpc, model, system, text, effort, images)
             else:
                 try:
-                    yield from _workbuddy_answer(rpc, session, model, text, effort)
+                    yield from _workbuddy_answer(rpc, session, model, text, effort, images)
                 except _LoginRequired:
                     self._workbuddy_result()
                     raise _LoginRequired(_WB_LOGIN) from None

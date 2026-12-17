@@ -21,7 +21,17 @@ class Target(Record):
 
 
 class Change(Target):
-    kind: Literal["classify", "file", "collapse", "extract", "approve", "dismiss"]
+    kind: Literal[
+        "classify",
+        "file",
+        "collapse",
+        "extract",
+        "approve",
+        "dismiss",
+        "combine",
+        "supersede",
+        "distinct",
+    ]
     refs: list[Target] = Field(default_factory=list, max_length=100)
     category: Literal["work", "life", "code", "learn", "inbox"] | None = None
     spans: list[list[int]] = Field(default_factory=list, max_length=6)

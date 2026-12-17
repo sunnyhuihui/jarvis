@@ -85,6 +85,37 @@ class SemanticIndex:
         self._encoder = _Encoder(Path(model_dir).expanduser())
         self._lock = threading.Lock()
         self._cache = {}
+        self._summaries = {}
+
+    def neighbors(self, groups: list[list[dict]], minimum=0.76):
+        """Compare only within a scope, in blocks. Keep at most two neighbors per note."""
+        import numpy as np
+
+        with self._lock:
+            texts = {}
+            for group in groups:
+                for n in group:
+                    body = n["body"].strip()
+                    texts[n["sha256"]] = body if len(body) <= 320 else body[:210] + "\n" + body[-109:]
+            missing = [key for key in texts if key not in self._summaries]
+            if missing:
+                vectors = self._encoder.encode([texts[k] for k in missing])
+                self._summaries.update(zip(missing, vectors, strict=True))
+            self._summaries = {k: self._summaries[k] for k in texts}
+            pairs = {}
+            for group in groups:
+                if len(group) < 2:
+                    continue
+                matrix = np.stack([self._summaries[n["sha256"]] for n in group])
+                for start in range(0, len(group), 64):
+                    block = matrix[start : start + 64] @ matrix.T
+                    for i, scores in enumerate(block, start):
+                        scores[i] = -1
+                        for j in np.argsort(-scores, kind="stable")[:2]:
+                            if scores[j] >= minimum:
+                                pair = tuple(sorted((group[i]["id"], group[j]["id"])))
+                                pairs[pair] = round(min(1.0, float(scores[j])), 4)
+            return [(a, b, score) for (a, b), score in pairs.items()]
 
     def search(self, notes: list[dict], query: str, limit: int = 8) -> list[dict]:
         query = query.strip()

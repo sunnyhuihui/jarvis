@@ -116,9 +116,23 @@ def create_server(root: Path, embeddings=None, *, access="read", agent: Agent = 
     @server.tool(annotations=_READ_ONLY)
     def knowledge_health(
         scope: Annotated[str, Field(min_length=1, max_length=120)] | None = None,
+        inspect_days: Annotated[int, Field(ge=1, le=3650)] | None = None,
     ) -> dict[str, Any]:
-        """用户要求健康检查或治理时，返回本机扫描统计和快照 token。可选单个 scope。不会返回笔记内容。"""
-        return governance.summary(engine, scope)
+        """用户要求健康检查或治理时，返回本机统计和快照 token。可选单个 scope，指定 inspect_days 后附带冲突、查重和时效提醒数量。不会返回笔记、图片或聊天内容。"""
+        result = governance.summary(engine, scope)
+        if inspect_days is not None:
+            from .inspection import scan
+
+            view = scan(engine, scope, inspect_days, index)
+            result["inspection"] = {
+                "days": inspect_days,
+                "conflicts": sum(p["kind"] == "conflict" for p in view["pairs"]),
+                "matches": sum(p["kind"] != "conflict" for p in view["pairs"]),
+                "due": sum(n["state"] == "due" for n in view["aging"]),
+                "aging": sum(n["state"] == "aging" for n in view["aging"]),
+                "vectors": view["vectors"],
+            }
+        return result
 
     @server.tool(annotations=_READ_ONLY)
     def organize_brief(

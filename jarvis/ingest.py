@@ -12,7 +12,15 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 MAX_BYTES = 20 * 1024 * 1024
 _MAX_CHARS = 1_000_000
-_IMAGES = {".png": "PNG", ".jpg": "JPEG", ".jpeg": "JPEG", ".webp": "WEBP"}
+_IMAGES = {
+    ".png": "PNG",
+    ".jpg": "JPEG",
+    ".jpeg": "JPEG",
+    ".webp": "WEBP",
+    ".gif": "GIF",
+    ".tiff": "TIFF",
+    ".tif": "TIFF",
+}
 _OFFICE = {
     ".docx": "wordprocessingml.document",
     ".pptx": "presentationml.presentation",
@@ -40,6 +48,8 @@ _CODE = {
     ".php": "PHP",
     ".vue": "Vue",
     ".html": "HTML",
+    ".htm": "HTML",
+    ".svg": "SVG",
     ".css": "CSS",
     ".yaml": "YAML",
     ".yml": "YAML",
@@ -69,6 +79,7 @@ _TYPES = {
     **{ext: "application/vnd.openxmlformats-officedocument." + fmt for ext, fmt in _OFFICE.items()},
 }
 EXTENSIONS = frozenset(_TYPES)
+IMAGE_EXTENSIONS = frozenset(_IMAGES)
 
 
 class _ParseError(ValueError):
@@ -173,6 +184,17 @@ def _office(ext: str, data: bytes) -> str:
 
 
 def _binary(ext: str, data: bytes) -> str:
+    if ext == ".svg":
+        # SVG is source code, never an image response or an OCR/vision input.
+        from defusedxml.ElementTree import fromstring
+
+        body = _text(ext, data)
+        if len(body) > _MAX_CHARS:
+            raise _ParseError("SVG 源码超过 100 万字符，请简化图形。")
+        root = fromstring(body, forbid_dtd=True)
+        if root.tag not in ("svg", "{http://www.w3.org/2000/svg}svg") or not len(root):
+            raise _ParseError("未找到 SVG 图形，请核对文件。")
+        return body
     if ext in _IMAGES:
         from PIL import Image
 
@@ -203,7 +225,24 @@ def _binary(ext: str, data: bytes) -> str:
     return _office(ext, data)
 
 
-def _worker(ext: str, data: bytes) -> str:
+def _render_image(data):
+    # Fully decode in the worker, respect camera orientation and drop EXIF,
+    # embedded profiles, animation and trailing bytes before display or model use.
+    from PIL import Image, ImageOps
+
+    with Image.open(BytesIO(data), formats=list(_IMAGES.values())) as image:
+        if image.width * image.height > 40_000_000:
+            raise _ParseError("图片超过 4000 万像素，请缩小后重试。")
+        image.thumbnail((1600, 1600), Image.Resampling.LANCZOS)
+        pixels = ImageOps.exif_transpose(image).convert("RGBA")
+        target = Image.new("RGB", pixels.size, "white")
+        target.paste(pixels, mask=pixels.getchannel("A"))
+        result = BytesIO()
+        target.save(result, "JPEG", quality=88, subsampling=0)
+        return result.getvalue()
+
+
+def _run_worker(ext: str, data: bytes) -> bytes:
     # Keep complex parsers out of the server process. Never launch a file or a shell.
     try:
         result = subprocess.run(
@@ -220,7 +259,15 @@ def _worker(ext: str, data: bytes) -> str:
         raise ValueError(result.stdout.decode())
     if result.returncode:
         raise ValueError("文件损坏、格式与扩展名不符或解析资源不足。")
-    return result.stdout.decode()
+    return result.stdout
+
+
+def _worker(ext: str, data: bytes) -> str:
+    return _run_worker(ext, data).decode()
+
+
+def image_preview(data: bytes) -> bytes:
+    return _run_worker("preview", data)
 
 
 def _summary(body: str, title: str) -> str:
@@ -254,18 +301,24 @@ def _pdf(data, ocr):
     return _join(sections, "\n\n"), "pdf-ocr" if found else "pdf"
 
 
-def extract(filename: str, data: bytes, *, ocr=False, article=False) -> dict:
-    """Validate one basename and return a document snapshot without writing to disk."""
+def media_type(filename: str) -> str:
     if (
         not filename.strip()
         or re.search(r'[\\/:*?"<>|\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]', filename)
         or len(filename.encode()) > 200
     ):
         raise ValueError("文件名无效或过长，请使用不含路径的简短文件名。")
-    path = Path(filename)
-    ext = path.suffix.lower()
+    ext = Path(filename).suffix.lower()
     if ext not in EXTENSIONS:
         raise ValueError("暂不支持此文件类型。")
+    return _TYPES[ext]
+
+
+def extract(filename: str, data: bytes, *, ocr=False, article=False) -> dict:
+    """Validate one basename and return a document snapshot without writing to disk."""
+    mime = media_type(filename)
+    path = Path(filename)
+    ext = path.suffix.lower()
     if not 0 < len(data) <= MAX_BYTES:
         raise ValueError("文件为空或超过 20 MiB。")
 
@@ -283,9 +336,9 @@ def extract(filename: str, data: bytes, *, ocr=False, article=False) -> dict:
             text = media.recognize(data)["1"].strip()
             if text:
                 body, kind = text, "ocr"
-    elif ext in _OFFICE:
+    elif ext in _OFFICE or ext == ".svg":
         body = _worker(ext, data)
-    elif ext == ".html" and article:
+    elif ext in (".html", ".htm") and article:
         from .clips import article as html_text
 
         body, kind = html_text(_text(ext, data)), "html"
@@ -324,7 +377,7 @@ def extract(filename: str, data: bytes, *, ocr=False, article=False) -> dict:
         **({"recognition": kind} if kind else {}),
         "summary": _summary(prose, title),
         "tags": list(dict.fromkeys(tags))[:8],
-        "mime": _TYPES[ext],
+        "mime": mime,
     }
 
 
@@ -334,7 +387,9 @@ if __name__ == "__main__":
 
         resource.setrlimit(resource.RLIMIT_AS, (768 * 1024**2,) * 2)
     try:
-        sys.stdout.buffer.write(_binary(sys.argv[1], sys.stdin.buffer.read(MAX_BYTES)).encode())
+        data = sys.stdin.buffer.read(MAX_BYTES)
+        ext = sys.argv[1]
+        sys.stdout.buffer.write(_render_image(data) if ext == "preview" else _binary(ext, data).encode())
     except _ParseError as error:
         sys.stdout.buffer.write(str(error).encode())
         raise SystemExit(2) from None

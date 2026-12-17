@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 from . import distill, insights
-from .ingest import MAX_BYTES, extract
+from .ingest import IMAGE_EXTENSIONS, MAX_BYTES, extract
 from .store import Conflict, Store, _now
 
 FOLDERS = {
@@ -30,6 +30,47 @@ def signature(n):
 
 def visible(note):
     return note["status"] == "active" and note["type"] != "source" and not note.get("duplicate_of")
+
+
+def image_source(note):
+    return (
+        note["status"] == "source"
+        and note["type"] == "source"
+        and Path(note.get("filename") or "").suffix.lower() in IMAGE_EXTENSIONS
+    )
+
+
+def pending_image(note):
+    return (
+        image_source(note)
+        and note.get("recognition") in (None, "image")
+        and "仅存储原件，未识别图片内容" in note["body"]
+    )
+
+
+def source_content(store, note, expected):
+    if (
+        note["type"] != "source"
+        or note["status"] != "source"
+        or note["sha256"] != expected
+        or not note.get("filename")
+    ):
+        raise Conflict("资料已变化，请刷新后重新选择")
+    with store.verify_original(note).open("rb") as handle:
+        content = handle.read(MAX_BYTES + 1)
+    if len(content) > MAX_BYTES or hashlib.sha256(content).hexdigest() != note.get("content_sha256"):
+        raise Conflict("原件已经变化，请核对版本")
+    return content
+
+
+def _image_content(store, note, expected):
+    data = source_content(store, note, expected)
+    # The Markdown may have been annotated outside Jarvis before this batch began.
+    if not image_source(note) or (
+        pending_image(note) and note["body"] != extract(note["filename"], data)["body"]
+    ):
+        raise Conflict("原始说明已经变化，请保留当前内容并核对原件")
+    return data
 
 
 def brief(note):
@@ -279,17 +320,9 @@ class Engine:
 
     def recognize(self, uid, expected):
         n = self.store.get(uid)
-        if (
-            n["status"] != "source"
-            or n["sha256"] != expected
-            or n.get("recognition")
-            or "仅存储原件，未识别图片内容" not in n["body"]
-            or Path(n.get("filename", "")).suffix.lower() not in (".png", ".jpeg", ".jpg", ".webp")
-        ):
+        if n["sha256"] != expected or not pending_image(n):
             raise Conflict("当前资料无法重新识别，请核对版本")
-        data = self.store.verify_original(n).read_bytes()
-        if hashlib.sha256(data).hexdigest() != n.get("content_sha256"):
-            raise Conflict("图片原件已经变化，请核对版本")
+        data = _image_content(self.store, n, expected)
         doc = extract(n["filename"], data, ocr=True)
         if doc.get("recognition") != "ocr":
             raise ValueError("图片中没有识别到清晰文字，已保留原件")
@@ -298,6 +331,22 @@ class Engine:
             return self.store._replace(
                 current, expected, {**current, **{k: doc[k] for k in ("body", "summary", "recognition")}}
             )
+
+    def describe_image(self, uid, expected, action, text):
+        from .capture import _check
+
+        n = self.store.get(uid)
+        if not pending_image(n) and not (action == "caption" and n.get("recognition") == "caption"):
+            raise Conflict("只能处理尚未识别的原图或手写图注")
+        _image_content(self.store, n, expected)
+        if action == "keep" and not text:
+            changes = {"recognition": "image"}
+        elif action == "caption" and text.strip():
+            _check(text)
+            changes = {"recognition": "caption", "body": text.strip(), "summary": text.strip()[:200]}
+        else:
+            raise ValueError("请填写图注或选择仅保留原图")
+        return self.store.update(uid, expected, changes)
 
     def ingest(self, filename, data, *, ocr=False, article=False):
         if len(data) > MAX_BYTES:
