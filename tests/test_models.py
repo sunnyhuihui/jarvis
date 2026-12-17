@@ -368,6 +368,46 @@ def test_loopback_without_sse_returns_one_validated_completion(router, remote, m
     remote.assert_not_called()
 
 
+def test_attachment_pixels_use_loopback_only_with_opt_in_and_remote_is_text(router, remote, monkeypatch):
+    from jarvis.chat_files import Attachment, evidence
+
+    router.configure(**OPTIONS)
+    local = Mock()
+    monkeypatch.setattr(models, "HTTPConnection", local)
+    file = Attachment(
+        "id",
+        "private.jpg",
+        b"original",
+        {"body": "海报摘要", "mime": "image/jpeg", "recognition": "ocr"},
+        b"abc",
+    )
+
+    def reply(connection, provider, vision):
+        stream_reply(connection, chunk("回答 [1]") + END)
+        result = list(
+            router.stream(
+                [],
+                QUERY,
+                provider=provider,
+                allow_cloud=True,
+                attachments=evidence([file], QUERY, [], vision=vision),
+                images=[file.preview] if vision else (),
+            )
+        )
+        assert result[-1]["result"]["mode"] == "model"
+        body = json.loads(connection.return_value.request.call_args.args[2])
+        return body["messages"][1]["content"]
+
+    text, image = reply(local, "local", True)
+    assert json.loads(text["text"])["image_references"] == [1]
+    assert image == {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,YWJj"}}
+    assert isinstance(reply(local, "local", False), str)
+    remote.assert_not_called()
+    prompt = reply(remote, "deepseek", False)
+    assert isinstance(prompt, str) and "海报摘要" in prompt
+    assert not any(word in prompt for word in ("private.jpg", "image_url", "original", "YWJj"))
+
+
 @pytest.mark.parametrize("provider", ["codex", "workbuddy"])
 def test_cli_stream_explicit_consent_bounded_prompt_and_sensitive_data_filter(router, provider):
     clients = Mock()

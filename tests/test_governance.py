@@ -263,6 +263,7 @@ def test_agent_governance_cannot_promote_or_read_hidden_data(e, access):
     server = create_server(e.store.root, access=access, agent="codex")
     names = {t.name for t in asyncio.run(server.list_tools())}
     _, summary = asyncio.run(server.call_tool("knowledge_health", {}))
+    assert summary["media"]["waiting"] == 0
     assert summary["automatic"] == {"extract": 1} and "北区" not in str(summary)
     assert "undo_governance" not in names
     if access == "capture":

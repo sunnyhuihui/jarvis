@@ -26,6 +26,8 @@ for raw in sys.stdin:
     method = event["method"]
     params = event.get("params", {})
     result = {}
+    if method == "initialize" and mode == "vision":
+        result = {"agentCapabilities":{"promptCapabilities":{"image":True}}}
     with open(logfile, "a") as log:
         log.write(json.dumps(event) + "\\n")
     if method == "initialized":
@@ -42,6 +44,7 @@ for raw in sys.stdin:
     if method == "model/list":
         result = {"data":[{"model":"hidden", "hidden":True}, {"model":"test",
             "displayName":"Test Model","defaultReasoningEffort":"medium",
+            "inputModalities":["text", "image"] if mode == "vision" else ["text"],
             "supportedReasoningEfforts":[{"reasoningEffort":"medium"},{"reasoningEffort":"ultra"}]}]}
     if method == "thread/start":
         result = {"thread":{"id":"uid"}, "model":"test"}
@@ -49,6 +52,7 @@ for raw in sys.stdin:
         result = {"data":[{"tools":{"tool":{}} if mode == "tools" else {}}]}
     if method == "turn/start":
         emit(id=event["id"], result={"turn":{"status":"inProgress"}})
+        notify("item/started", item={"type":"userMessage","content":params["input"]}, threadId="uid")
         for delta in ("回答","[1]"):
             notify("item/agentMessage/delta", delta=delta, threadId="uid")
         notify("turn/completed", threadId="uid", turn={"status":"completed"})
@@ -182,3 +186,28 @@ def test_disable_each_configured_mcp(tmp_path, monkeypatch):
         "-c",
         "mcp_servers.log-mcp.enabled=false",
     ]
+
+
+@pytest.mark.parametrize("provider", ["codex", "workbuddy"])
+def test_vision_requires_live_opt_in_and_uses_the_native_protocol(fake, provider):
+    client, log = fake()
+    assert not client.status(refresh=True, provider=provider)[provider]["vision"]
+    with pytest.raises(clients.ClientError, match="图像"):
+        list(client.stream(provider, "test", "policy", {"question": "not-sent"}, images=[b"123"]))
+    assert "not-sent" not in log.read_text() and "MTIz" not in log.read_text()
+    client, log = fake("vision")
+    assert client.status(refresh=True, provider=provider)[provider]["vision"] == ["test"]
+    list(client.stream(provider, "test", "policy", {"question": "test"}, images=[b"123"]))
+    frames = [json.loads(line) for line in log.read_text().splitlines()]
+    if provider == "codex":
+        turn = next(e for e in frames if e["method"] == "turn/start")
+        assert turn["params"]["input"][1] == {"type": "image", "url": "data:image/jpeg;base64,MTIz"}
+    else:
+        turn = next(e for e in frames if e["method"] == "session/prompt")
+        assert turn["params"]["prompt"][1] == {"type": "image", "mimeType": "image/jpeg", "data": "MTIz"}
+
+
+def test_codex_can_echo_large_picture_in_user_message(fake):
+    client, _ = fake("vision")
+    answer = client.stream("codex", "test", "policy", {"question": "test"}, images=[b"x" * 850_000])
+    assert "".join(answer) == "回答[1]"
