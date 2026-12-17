@@ -21,6 +21,8 @@ def _ordinary(n):
 
 
 def _restriction(a, b, protected):
+    if b.get("related_sources"):
+        return "待归档笔记有关联资料，请保留该笔记或先处理关联"
     if not all(_ordinary(n) and not n.get("source_ref") for n in (a, b)):
         return "个人记录、事件、决定、资料提炼及整理成果请分别核对"
     if any(n.get("starred") or n.get("memory_mode", "normal") != "normal" for n in (a, b)):

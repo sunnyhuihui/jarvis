@@ -81,6 +81,7 @@ def _duplicates(ready, protected):
             or n.get("memory_mode", "normal") != "normal"
             or n.get("organize_key")
             or n.get("source_ref")
+            or n.get("related_sources")
             or n.get("reviewed_pairs")
             or not n["body"].strip()
             or not _safe(n)
@@ -127,6 +128,7 @@ def _plan(engine, scope):
     organized = []
     inputs = {n["id"] for n in work}
     linked = {n.get("source_ref") for n in all_notes if visible(n)}
+    source_versions = {n["id"]: n["sha256"] for n in all_notes if n["type"] == n["status"] == "source"}
     protected = ledger.protected(all_notes)
     blocked = {i[k] for i in issues if i["kind"] == "conflict" for k in ("left", "right")}
     duplicates = _duplicates(ready, protected | blocked)
@@ -169,6 +171,12 @@ def _plan(engine, scope):
         suggest(by_id[a], issue["kind"], issue["reason"], other=b)
     for n in sorted(work, key=lambda n: n["id"]):
         uid = n["id"]
+        if uid in catalog and n.get("related_sources"):
+            stale = sum(
+                source_versions.get(key) != digest for key, digest in n["related_sources"].items()
+            )
+            if stale:
+                suggest(n, "material", f"{stale} 份关联资料已更新或不可用，请核对新版或解除关联")
         kind = "summary" if n.get("digest_day") else n.get("organize_action")
         check = catalog.get(uid, {}).get("reference_check", {})
         if check.get("blocked"):

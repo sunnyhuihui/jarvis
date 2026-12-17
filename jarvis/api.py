@@ -30,6 +30,7 @@ from . import (
     insights,
     inspection,
     journal,
+    library,
     materials,
     media,
     memory,
@@ -90,6 +91,29 @@ class Version(Input):
 class ImageAction(Version):
     action: Literal["keep", "caption"]
     text: str = Field(default="", max_length=2000)
+
+
+class SourceVersion(Input):
+    id: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{1,100}$")
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class SourceLink(Version):
+    action: Literal["link", "unlink"]
+    source: SourceVersion
+
+
+class LibraryCursor(Input):
+    offset: int = Field(ge=1, strict=True)
+    snapshot: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class LibraryQuery(Input):
+    query: str = Field(default="", max_length=300)
+    kind: Literal["all", "image", "audio", "document"] = "all"
+    visual: bool = Field(default=True, strict=True)
+    similar: SourceVersion | None = None
+    cursor: LibraryCursor | None = None
 
 
 class Recheck(Version):
@@ -224,6 +248,7 @@ def create_app(
 ):
     engine = Engine(root)
     store = engine.store
+    collection = library.Library(engine)
     private = not demo and not read_only
     models = Models(store.root, model, model_port)
     chats = Conversations(models) if private else None
@@ -302,6 +327,7 @@ def create_app(
                         "/api/ask/stream",
                         "/api/memory",
                         "/api/search",
+                        "/api/library/search",
                         "/api/find",
                         "/api/passages",
                         "/api/recall/evaluate",
@@ -378,6 +404,7 @@ def create_app(
             model=model,
             semantic=index is not None,
             semanticWarning=semantic_warning,
+            imageModel=collection.status(),
             demo=demo,
             extensions=sorted(EXTENSIONS),
             media=media.capabilities(),
@@ -499,6 +526,16 @@ def create_app(
     def search(data: Query):
         notes = [n for n in store.all() if n["status"] not in ("archived", "superseded")]
         return insights.search(notes, data.query, limit=100)
+
+    @app.post("/api/library/search")
+    def library_search(data: LibraryQuery):
+        return collection.search(**data.model_dump())
+
+    @app.post("/api/notes/{id}/sources")
+    def source_link(id: str, data: SourceLink):
+        return detail(
+            library.associate(engine, id, data.expected, data.source.id, data.source.sha256, data.action)
+        )
 
     @app.post("/api/find")
     def lookup(data: Query):
@@ -693,8 +730,10 @@ def create_app(
                             if not ref.get("file") and (note := by_id.get(ref["id"])):
                                 ref["sha256"] = note["sha256"]
                                 # Local-only link, resolved after generation and never sent to the model.
-                                if picture := pictures.get(note.get("source_ref")):
-                                    ref["picture"] = picture
+                                if linked := library.linked_sources(note, pictures):
+                                    ref["picture"] = linked[0]
+                                    if len(linked) > 1:
+                                        ref["pictures"] = linked
                         if data.save and chats:
                             if _SECRET.search(query) or _SECRET.search(
                                 json.dumps(result, ensure_ascii=False)

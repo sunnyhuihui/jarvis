@@ -8,7 +8,7 @@ from hashlib import sha256
 from io import StringIO
 from uuid import uuid4
 
-from . import assistant, ingest, media
+from . import assistant, file_passages, ingest, media
 from .capture import _check
 from .engine import source_content
 
@@ -41,26 +41,6 @@ class Attachment:
             "sha256": sha256(self.content).hexdigest(),
             "chars": len(doc["body"]) if not self.preview or doc.get("recognition") else 0,
             **({"source": self.source} if self.source else {}),
-        }
-
-    def cite(self, terms, limit):
-        body = self.document["body"]
-        start = 0
-        if len(body) > limit and terms:
-            # Search overlapping windows including the end, then quote one contiguous passage.
-            start = max(
-                range(0, len(body), limit // 2),
-                key=lambda i: len(terms.intersection(assistant._terms(body[i : i + limit]))),
-            )
-            start = min(start, len(body) - limit)
-        return {
-            "id": self.id,
-            "title": self.name,
-            "file": True,
-            "excerpt": body[start : start + limit],
-            "truncated": len(body) > limit,
-            "offset": start,
-            "sha256": sha256(self.content).hexdigest(),
         }
 
     def table(self):
@@ -177,7 +157,11 @@ class Drafts:
 def evidence(files, query, notes, *, vision):
     terms = assistant._terms(assistant._QUESTION_WORDS.sub(" ", query))
     limit = min(2400, 9000 // len(files))
-    refs = [file.cite(terms, limit) for file in files]
+    groups = [file_passages.excerpts(f, i, terms, limit) for i, f in enumerate(files, 1)]
+    # Keep the first reference for each file in its original position. Image
+    # placeholders and the model's image_references still use those numbers.
+    refs = [g[0] for g in groups] + [part for g in groups for part in g[1:]]
+    comparison = file_passages.comparison(files, refs)
     if notes:
         refs.extend(assistant._evidence(notes, query)[:3])
     return {
@@ -185,6 +169,7 @@ def evidence(files, query, notes, *, vision):
         "vision": vision,
         "mode": "extract",
         "citations": refs,
+        **({"comparison": comparison} if comparison else {}),
         "warning": "",
         "answer": "\n\n".join(f"[{i}] {ref['excerpt']}" for i, ref in enumerate(refs, 1)),
     }
