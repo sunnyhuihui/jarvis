@@ -122,6 +122,8 @@ def brief(note):
         item["indexed"] = True
     if note.get("organized_category"):
         item["organized"] = True
+    if note.get("related_sources"):
+        item["related_sources"] = note["related_sources"]
     return item
 
 
@@ -197,7 +199,7 @@ class Engine:
         return list(pairs.values())
 
     def snapshot(self):
-        from . import memory
+        from . import library, memory
 
         notes = sorted(self.store.all(), key=lambda n: str(n["modified"]), reverse=True)
         live = [n for n in notes if visible(n)]
@@ -217,10 +219,12 @@ class Engine:
         due = sum(
             r["state"] == "due" and not r.get("reference_check", {}).get("blocked") for r in states
         )
+        linkable = {n["id"] for n in eligible}
         return {
-            "notes": [brief(n) for n in notes],
+            "notes": [dict(brief(n), linkable=n["id"] in linkable) for n in notes],
             "verificationDue": due,
             "edges": insights.graph(live),
+            "materialEdges": library.material_edges(eligible, notes),
             "issues": self._issues(notes),
             "waiting": waiting,
             "warnings": list(self.store.warnings),

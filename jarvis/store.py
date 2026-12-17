@@ -89,6 +89,19 @@ def _validate(note):
             raise ValueError(f"{field} 应为字符串")
     if not isinstance(note.get("reviewed_pairs", {}), dict):
         raise TypeError("reviewed_pairs 应为键值对")
+    related = note.get("related_sources", {})
+    if (
+        not isinstance(related, dict)
+        or len(related) > 12
+        or not all(
+            isinstance(uid, str)
+            and re.fullmatch(r"[a-z0-9][a-z0-9-]{1,100}", uid)
+            and isinstance(digest, str)
+            and re.fullmatch(r"[0-9a-f]{64}", digest)
+            for uid, digest in related.items()
+        )
+    ):
+        raise ValueError("关联资料应为最多 12 个资料 ID 与版本的键值对")
     if not note["sources"]:
         raise ValueError("请保留至少一条来源")
     if not isinstance(note.get("body"), str) or "\x00" in note["body"]:

@@ -34,6 +34,10 @@ def parser():
         cmd.add_argument("--model", help="本机 OpenAI 兼容模型 ID，用于问答、资料提炼和手动检查冲突")
         cmd.add_argument("--model-port", type=int, default=1234)
         cmd.add_argument("--open", action="store_true", help="打开默认浏览器")
+    cmd = commands.add_parser("image-model", help="检查可选的本机 Chinese-CLIP 图像检索模型")
+    cmd.add_argument(
+        "--install", action="store_true", help="从 Hugging Face 下载并校验约 191 MB 的模型文件"
+    )
     cmd = commands.add_parser("backup", help="在库外创建明文 ZIP 或加密备份")
     cmd.add_argument("destination", type=Path)
     cmd.add_argument("--encrypt", action="store_true", help="交互输入口令，创建加密备份")
@@ -142,6 +146,11 @@ def _password(*, confirm):
 def run(args):
     from contextlib import ExitStack
     from tempfile import TemporaryDirectory
+
+    if args.command == "image-model":
+        from . import image_model
+
+        return image_model.install() if args.install else image_model.status(image_model.directory())
 
     e = Engine(args.vault)
     if args.command in ("serve", "demo"):

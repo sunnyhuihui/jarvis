@@ -1,10 +1,12 @@
 # 本机语义检索
 
+本页说明文字检索与深度查重使用的 BGE。按画面找图片请看[本机图片检索](multimodal.md#启用本机画面检索)。两种模型可分别启用。
+
 记得当时讨论过「怎么准备和客户聊使用体验」，却想不起笔记标题？开启语义检索后，可以用这句话找回演示库里的《用户访谈》。每条语义候选都附有笔记原文，方便核对。
 
 ## 启用
 
-Jarvis 默认只做词项检索。语义检索需要额外安装 Python 依赖，并在启动时明确指定本机模型目录。使用已发布的安装包时，在已激活的虚拟环境中安装 [Release](https://github.com/sunnyhuihui/jarvis/releases/tag/v0.12.0) 里的 wheel，选择 `[mcp,crypto,semantic]` 扩展。
+Jarvis 默认只做词项检索。语义检索需要额外安装 Python 依赖，并在启动时明确指定本机模型目录。使用已发布的安装包时，在已激活的虚拟环境中安装 [Release](https://github.com/sunnyhuihui/jarvis/releases/tag/v0.15.0) 里的 wheel，选择 `[mcp,crypto,semantic]` 扩展。
 
 从源码运行时，按[快速开始](../README.md#快速开始)中的源码步骤构建前端，在项目根目录执行以下命令。
 

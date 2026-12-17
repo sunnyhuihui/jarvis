@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/cover.svg" alt="Jarvis · Markdown memory for you and your AI agents" width="100%"></p>
 
-<p align="center"><a href="README.md">简体中文</a> · <a href="#quick-start">Quick start</a> · <a href="#connect-an-agent">Connect an agent</a> · <a href="#try-it-from-source">Build from source</a> · <a href="https://github.com/sunnyhuihui/jarvis/releases/tag/v0.12.0">Releases</a></p>
+<p align="center"><a href="README.md">简体中文</a> · <a href="#quick-start">Quick start</a> · <a href="#connect-an-agent">Connect an agent</a> · <a href="#try-it-from-source">Build from source</a> · <a href="https://github.com/sunnyhuihui/jarvis/releases/tag/v0.15.0">Releases</a></p>
 
 ## I built the part of Jarvis I wanted most
 
@@ -11,6 +11,14 @@ That’s a simple thing to ask an assistant. Try saying it in a fresh chat, espe
 Watching *Iron Man*, I always wanted to be able to pick up a conversation with Jarvis right where I left off. I liked the idea of Obsidian’s local files, links and graph, but I never got comfortable with the routine of organizing notes. So I built my own take on **Obsidian + an LLM**. The notes live on my computer, and the assistants I choose can work from the same Markdown files.
 
 ![Graph of fictional product, engineering, reading and daily-life notes](docs/graph.png)
+
+## Find a picture and compare documents in 0.15.0
+
+Search **资料库** for file names, text, captions and linked notes. Enable [optional Chinese-CLIP search](docs/multimodal.md#启用本机画面检索) to find uncaptioned pictures with a Chinese description. Search runs on your device. Link source files to a note and follow them in the graph or alongside answers that cite it.
+
+Try dropping `观测计划.txt` and `变更通知.txt` from the release bundle into **知识问答**. Select **本地摘录** and ask which details changed. The table compares matching fields in the excerpts. Click a value to check its line in the original. [See the example](docs/multimodal.md#对比多份资料).
+
+![Selecting files from a fictional collection](docs/materials.png)
 
 ## Compare and reconcile notes in 0.14.0
 
@@ -23,8 +31,6 @@ Paste a screenshot into **知识问答**, drop in a document or choose a file fr
 ![Jarvis showing a static itinerary, its source image and a CSV excerpt](docs/chat-html.png)
 
 By default, attached files are used for one turn. **结合知识库** adds matching notes. Review text and image previews before sending to an external model. The local extractor works offline. Saved chat files live in a separate local SQLite database in plaintext. Save important originals to the vault to include them in vault backups. [Details in Chinese](docs/multimodal.md).
-
-These features are in the 0.14.0 source tree. [Build from source](#try-it-from-source) or use a matching bundle. The v0.12.0 download below covers the previous release.
 
 ## A shorter review queue in 0.12.0
 
@@ -48,13 +54,13 @@ The optional [macOS desktop preview](docs/desktop.md) requires macOS 13+ and a m
 
 ## Quick start
 
-Use Python 3.11 or later on Linux or macOS. Download the [v0.12.0 release bundle](https://github.com/sunnyhuihui/jarvis/releases/download/v0.12.0/Jarvis-0.12.0-release.zip), extract it and open the directory containing `SHA256SUMS`. The commands below verify the files and install the web client, MCP and encrypted backups. You can also [build from source](#try-it-from-source).
+Use Python 3.11 or later on Linux or macOS. Download the [v0.15.0 release bundle](https://github.com/sunnyhuihui/jarvis/releases/download/v0.15.0/Jarvis-0.15.0-release.zip), extract it and open the directory containing `SHA256SUMS`. The commands below verify the files and install the web client, MCP and encrypted backups. You can also [build from source](#try-it-from-source).
 
 ```sh
 shasum -a 256 -c SHA256SUMS
 python3 -m venv "$HOME/.jarvis-env"
 source "$HOME/.jarvis-env/bin/activate"
-python -m pip install './jarvis_local_kb-0.12.0-py3-none-any.whl[mcp,crypto]'
+python -m pip install './jarvis_local_kb-0.15.0-py3-none-any.whl[mcp,crypto]'
 jarvis demo --open
 ```
 

@@ -3,7 +3,9 @@ import {
   Check,
   ChevronDown,
   Expand,
+  FileText,
   Focus,
+  Image as Photo,
   Maximize2,
   Minus,
   Plus,
@@ -12,6 +14,7 @@ import {
 } from 'lucide-react'
 import { categories, cats, Dot, type Cat, type Note, type Edge, type Open } from './shared'
 import { layout, labels } from './layout'
+import { sourcePhoto } from './Thumbnail'
 
 type Props = {
   center?: string
@@ -22,7 +25,7 @@ type Props = {
   full: boolean
   expand: () => void
 }
-const modes = ['全部关系', '笔记链接', '智能关联']
+const modes = ['全部关系', '笔记链接', '智能关联', '资料关联']
 const origin = { x: 0, y: 0, k: 1 }
 export default function Graph({ center, reset, notes, edges, open, full, expand }: Props) {
   const frame = useRef<HTMLDivElement>(null)
@@ -33,7 +36,11 @@ export default function Graph({ center, reset, notes, edges, open, full, expand 
   const [hot, hover] = useState('')
   const [view, move] = useState(origin)
   const [display, show] = useState({ title: true, isolated: true })
-  const drag = useRef<{ px: number; py: number; didMove: boolean }>({ px: 0, py: 0, didMove: false })
+  const drag = useRef<{ px: number; py: number; didMove: boolean }>({
+    px: 0,
+    py: 0,
+    didMove: false,
+  })
   const { w, h } = size,
     compact = w < 640
   const mx = compact ? 20 : 52,
@@ -48,20 +55,30 @@ export default function Graph({ center, reset, notes, edges, open, full, expand 
           local.add(e.source)
           local.add(e.target)
         }
-    const nodes = notes.filter((n) => (center ? local.has(n.id) : !category || category === n.category))
+    const nodes = notes.filter((n) =>
+      center ? local.has(n.id) : !category || category === n.category || n.type === 'source',
+    )
     if (center) nodes.sort((a, b) => Number(b.id === center) - Number(a.id === center))
     const ids = new Set(nodes.map((n) => n.id)),
       linked = new Set<string>()
-    const filtered = edges.filter(
-      (e) => ids.has(e.source) && ids.has(e.target) && (!mode || (mode === 1) === (e.kind === 'link')),
-    )
+    const filtered = edges.filter((e) => {
+      if (!ids.has(e.source) || !ids.has(e.target)) return false
+      if (mode === 1) return e.kind === 'link'
+      if (mode === 2) return e.kind === 'similar' || e.kind === 'tag'
+      return !mode || e.kind === 'material'
+    })
     filtered.forEach((e) => {
       linked.add(e.source)
       linked.add(e.target)
     })
     return layout(
       nodes
-        .filter((n) => n.id === center || (display.isolated && !center) || linked.has(n.id))
+        .filter(
+          (n) =>
+            n.id === center ||
+            linked.has(n.id) ||
+            (display.isolated && !center && mode !== 3 && n.type !== 'source'),
+        )
         .slice(0, 550),
       filtered,
       width,
@@ -73,7 +90,9 @@ export default function Graph({ center, reset, notes, edges, open, full, expand 
     () =>
       new Set([
         hot,
-        ...lines.flatMap(({ a, b }) => (a.n.id === hot ? [b.n.id] : b.n.id === hot ? [a.n.id] : [])),
+        ...lines.flatMap(({ a, b }) =>
+          a.n.id === hot ? [b.n.id] : b.n.id === hot ? [a.n.id] : [],
+        ),
       ]),
     [hot, lines],
   )
@@ -160,10 +179,18 @@ export default function Graph({ center, reset, notes, edges, open, full, expand 
                 key={i}
                 d={`M${a.x},${a.y} Q${(a.x + b.x) / 2 + dy * t},${(a.y + b.y) / 2 - dx * t} ${b.x},${b.y}`}
                 fill="none"
-                stroke={lit || same ? categories[a.n.category].color : '#939ba7'}
+                stroke={
+                  edge.kind === 'material'
+                    ? '#188c89'
+                    : lit || same
+                      ? categories[a.n.category].color
+                      : '#939ba7'
+                }
                 strokeWidth={lit ? 1.9 : edge.kind === 'link' ? 1.18 : 1}
                 opacity={hot ? (lit ? 0.85 : 0.09) : same ? 0.36 : 0.33}
-                strokeDasharray={edge.kind !== 'link' ? '4 4' : undefined}
+                strokeDasharray={
+                  edge.kind === 'material' ? '8 3 2 3' : edge.kind !== 'link' ? '4 4' : undefined
+                }
                 vectorEffect="non-scaling-stroke"
               />
             )
@@ -172,7 +199,10 @@ export default function Graph({ center, reset, notes, edges, open, full, expand 
             .slice()
             .reverse()
             .map(({ n, x, y, r, hub, primary }) => {
-              const { color, icon: Icon } = categories[n.category]
+              const material = n.type === 'source'
+              const { color, icon: Icon } = material
+                ? { color: '#188c89', icon: sourcePhoto(n) ? Photo : FileText }
+                : categories[n.category]
               const selected = n.id === hot
               const title = selected ? n.title : titles.get(n.id)
               return (
@@ -210,13 +240,19 @@ export default function Graph({ center, reset, notes, edges, open, full, expand 
                   <circle
                     className={hub ? 'hub' : ''}
                     r={r}
-                    fill={hub ? 'url(#' + n.category + ')' : color}
+                    fill={hub && !material ? 'url(#' + n.category + ')' : color}
                     stroke="white"
                     strokeWidth={hub ? 2.8 : 1.6}
                     style={{ color }}
                   />
-                  {hub && (
-                    <Icon x={-r * 0.51} y={-r * 0.51} size={r * 1.02} color="white" strokeWidth={2} />
+                  {(hub || material) && (
+                    <Icon
+                      x={-r * 0.51}
+                      y={-r * 0.51}
+                      size={r * 1.02}
+                      color="white"
+                      strokeWidth={2}
+                    />
                   )}
                   {((display.title && title) || selected) && (
                     <text
@@ -289,7 +325,13 @@ export default function Graph({ center, reset, notes, edges, open, full, expand 
           {menu === 'opt' && (
             <div className="popup options">
               {modes.map((m, i) => (
-                <button key={m} onClick={() => filter(i)}>
+                <button
+                  key={m}
+                  onClick={() => {
+                    filter(i)
+                    toggle('')
+                  }}
+                >
                   <i className={'sample s' + i} />
                   {m}
                   {i === mode && <Check />}
@@ -297,7 +339,7 @@ export default function Graph({ center, reset, notes, edges, open, full, expand 
               ))}
               <hr />
               {(['title', 'isolated'] as const)
-                .filter((k) => !center || k === 'title')
+                .filter((k) => (!center && mode !== 3) || k === 'title')
                 .map((k, i) => (
                   <button key={k} onClick={() => show({ ...display, [k]: !display[k] })}>
                     {['显示名称', '显示孤立笔记'][i]}
@@ -307,7 +349,11 @@ export default function Graph({ center, reset, notes, edges, open, full, expand 
             </div>
           )}
         </div>
-        <button title={full ? '退出专注' : '专注模式'} className="icon raised push" onClick={expand}>
+        <button
+          title={full ? '退出专注' : '专注模式'}
+          className="icon raised push"
+          onClick={expand}
+        >
           {full ? <Shrink /> : <Maximize2 />}
         </button>
       </div>
@@ -318,7 +364,7 @@ export default function Graph({ center, reset, notes, edges, open, full, expand 
       )}
       {!points.length && (
         <div className="center empty">
-          当前筛选下没有笔记
+          {mode === 3 ? '暂无关联，打开一篇笔记即可关联资料' : '当前筛选下没有笔记'}
           <button
             className="btn"
             onClick={() => {

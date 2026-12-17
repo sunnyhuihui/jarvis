@@ -327,7 +327,9 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
             (() => {
               if (!document.querySelector('#root h1') || !document.querySelector('input[type=file]')) return false;
               const steps = [
+                ['资料库', '.material-search input'],
                 ['智能整理', '.gov-health'],
+                ['深度检查', '.inspect-head [role="status"]'],
                 ['整理任务', '.tk-compose'],
                 ['长期记忆', '.lt-summary'],
                 ['个人画像', '.profile-tabs'],
@@ -337,7 +339,7 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
               const index = window.jarvisSmokeStep || 0;
               if (index && !document.querySelector(steps[index - 1][1])) return false;
               if (index < steps.length) {
-                const next = [...document.querySelectorAll('.nav, .profile-tabs button')]
+                const next = [...document.querySelectorAll('.nav, .profile-tabs button, .gov-tabs button')]
                   .find(button => button.textContent.trim() === steps[index][0]);
                 if (!next) return false;
                 next.click();

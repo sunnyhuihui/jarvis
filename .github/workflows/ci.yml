@@ -42,6 +42,8 @@ jobs:
           jarvis-smoke/bin/jarvis --vault "$RUNNER_TEMP/sample" profile | grep -q "Morning preference"
           jarvis-smoke/bin/jarvis --vault "$RUNNER_TEMP/sample" today | grep -q "queue"
           jarvis-smoke/bin/jarvis --vault "$RUNNER_TEMP/sample" govern | grep -q "coverage"
+          jarvis-smoke/bin/jarvis --vault "$RUNNER_TEMP/sample" inspect | grep -q "aging"
+          jarvis-smoke/bin/jarvis image-model | grep -q "installed"
           jarvis-smoke/bin/jarvis --vault "$RUNNER_TEMP/sample" growth --days 7 | grep -q "active_days"
           jarvis-smoke/bin/python -c 'from jarvis.api import STATIC; assert (STATIC/"index.html").is_file() and list((STATIC/"assets").glob("*.js"))'
       - name: Build and smoke-test macOS desktop

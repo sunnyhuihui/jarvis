@@ -11,7 +11,10 @@ export type Citation = {
   reason?: string
   via?: string
   file?: boolean
+  file_number?: number
+  file_location?: string
   picture?: { id: string; sha256: string }
+  pictures?: { id: string; sha256: string }[]
   truncated?: boolean
   offset?: number
 }
@@ -26,6 +29,11 @@ export type Answer = {
   cited?: number[]
   related?: Citation[]
   files?: ChatFile[]
+  comparison?: {
+    name: string
+    different: boolean
+    items: { ref: number; value: string; quote: string; offset: number; location: string }[]
+  }[]
   vision?: boolean
   vision_attempted?: boolean
 }

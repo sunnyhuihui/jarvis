@@ -9,6 +9,7 @@ from .insights import _WIKI, _prose, _scope, _text, _values, _when, graph
 from .retrieval import related
 
 _QUESTION_WORDS = re.compile(
+    r"(?:需要|应该|可以|要)用(?:什么|哪些)|"
     r"请问|告诉我|帮我|关于|介绍一下|进行|之前|平时|通常|为什么|怎么做|怎么|如何做|如何|怎样|什么时间|什么时候|什么|"
     r"有哪些|有没有|多少|哪里|哪个|哪些|几点|何时|需要|应该|可以|我们|我的|[我的是吗呢呀]"
 )

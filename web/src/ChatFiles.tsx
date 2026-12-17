@@ -1,7 +1,10 @@
+import { createPortal } from 'react-dom'
+import { Thumbnail } from './Thumbnail'
+import { MaterialLibrary } from './MaterialLibrary'
+export { Thumbnail } from './Thumbnail'
 import { useEffect, useRef, useState } from 'react'
 import {
   BookOpen,
-  Check,
   Database,
   Download,
   FileText,
@@ -10,7 +13,6 @@ import {
   Paperclip,
   RefreshCw,
   ScanText,
-  Search,
   ShieldCheck,
   X,
   ZoomIn,
@@ -31,59 +33,6 @@ const methodNames = {
   voice: '已转写',
   text: '已提取文字',
   pdf: 'PDF',
-}
-
-export function Thumbnail({
-  src,
-  name,
-  large = false,
-}: {
-  src: string
-  name: string
-  large?: boolean
-}) {
-  const [url, set] = useState('')
-  const [error, fail] = useState('')
-  const ref = useRef<HTMLSpanElement>(null)
-  useEffect(() => {
-    const controller = new AbortController()
-    let blob = ''
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return
-        observer.disconnect()
-        request(src, undefined, 'GET', controller.signal)
-          .then((r) => r.blob())
-          .then((b) => {
-            if (controller.signal.aborted) return
-            blob = URL.createObjectURL(b)
-            set(blob)
-          })
-          .catch(() => {
-            if (!controller.signal.aborted) fail('图片不可用')
-          })
-      },
-      { rootMargin: '200px' },
-    )
-    observer.observe(ref.current!)
-    return () => {
-      controller.abort()
-      observer.disconnect()
-      if (blob) URL.revokeObjectURL(blob)
-    }
-  }, [src])
-  return (
-    <span ref={ref} className={large ? 'photo' : 'thumb'} title={error || name}>
-      {url ? (
-        <img src={url} alt={name} />
-      ) : error ? (
-        <ImageIcon />
-      ) : (
-        <LoaderCircle className="picker-spin" size={15} />
-      )}
-      {large && error}
-    </span>
-  )
 }
 
 export function FileButton({
@@ -145,7 +94,7 @@ export function ImageAnswer({
   )
 }
 
-export type FileView = { file: ChatFile; citation?: Citation }
+export type FileView = { file: ChatFile; citation?: Citation; focusText?: boolean }
 
 export function FilePreview({
   view,
@@ -161,7 +110,7 @@ export function FilePreview({
   const [error, fail] = useState('')
   const [busy, wait] = useState(false)
   const [zoom, magnify] = useState(false)
-  const [original, picture] = useState(isImage(file))
+  const [original, picture] = useState(isImage(file) && !view.focusText)
   const label = previewName(file)
   const [formatted, format] = useState(!!label && !citation)
   const mark = useRef<HTMLElement>(null)
@@ -215,6 +164,7 @@ export function FilePreview({
         <small>
           {fileSize(file.size)} · {methodNames[file.method]}
           {file.chars > 0 && ' · ' + file.chars.toLocaleString() + ' 字符'}
+          {citation?.file_location && ' · ' + citation.file_location}
         </small>
         {label && (
           <button type="button" className="textbtn" onClick={() => format(!formatted)}>
@@ -288,12 +238,8 @@ export function AttachmentTools({
   pick: () => void
 }) {
   const [library, show] = useState(false)
-  const [query, search] = useState('')
   const sources = db.notes.filter((n) => n.status === 'source' && n.attachment && n.filename)
   const disabled = chat.busy || chat.loading
-  const matches = sources.filter((n) =>
-    (n.title + ' ' + n.filename).toLowerCase().includes(query.trim().toLowerCase()),
-  )
   return (
     <>
       <button
@@ -314,52 +260,19 @@ export function AttachmentTools({
           title="从资料库选取"
           disabled={disabled}
           onClick={() => {
-            search('')
             show(true)
           }}
         >
           <BookOpen size={17} />
         </button>
       )}
-      {library && (
-        <Dialog title="从资料库选取" close={() => show(false)} classes="attach-picker">
-          <label>
-            <Search size={16} />
-            <input
-              data-focus
-              placeholder="搜索标题或文件名"
-              aria-label="查找资料"
-              value={query}
-              onChange={(e) => search(e.target.value)}
-            />
-          </label>
-          <div>
-            {matches.map((n) => {
-              const added = chat.files.ready.some((f) => f.source === n.id)
-              return (
-                <button
-                  type="button"
-                  disabled={added}
-                  key={n.id}
-                  onClick={() => {
-                    chat.files.add([n])
-                    show(false)
-                  }}
-                >
-                  <FileText size={18} />
-                  <span>
-                    <strong>{n.title}</strong>
-                    <small>{n.filename}</small>
-                  </span>
-                  {added && <Check size={15} />}
-                </button>
-              )
-            })}
-            {!matches.length && <p>没有匹配的资料</p>}
-          </div>
-          <small>选取后会在本机复制该版本的原件，本轮不会修改原资料。</small>
-        </Dialog>
-      )}
+      {library &&
+        createPortal(
+          <Dialog title="从资料库选取" close={() => show(false)} classes="material-dialog">
+            <MaterialLibrary db={db} chat={chat} done={() => show(false)} />
+          </Dialog>,
+          document.body,
+        )}
     </>
   )
 }
@@ -508,13 +421,17 @@ export function SendConsent({
             <summary>本次问题</summary>
             <pre>{chat.outgoing.query}</pre>
           </details>
-          {plan.citations.map((ref) => {
+          {plan.citations.map((ref, i) => {
             const file = files.ready.find((f) => f.id === ref.id)
-            const photo = file && vision && isImage(file)
+            const photo =
+              file && vision && isImage(file) && (!ref.file_number || ref.file_number === i + 1)
             return (
-              <details key={ref.id}>
+              <details key={i}>
                 <summary>
-                  <strong>{ref.title}</strong>
+                  <strong>
+                    [{i + 1}] {ref.title}
+                    {ref.file_location && ' · ' + ref.file_location}
+                  </strong>
                   <small>
                     {!file
                       ? '笔记摘录'

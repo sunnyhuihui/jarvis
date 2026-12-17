@@ -353,7 +353,7 @@ function References({
         <Network size={17} />
         <h2>{pending ? '本轮检索' : answer?.mode === 'overview' ? '代表笔记' : '回答依据'}</h2>
         <small className="push">
-          {used.size} {hasFiles ? '项' : '篇'}
+          {numbers.size} {hasFiles ? '项' : '篇'}
         </small>
         <button className="icon ref-close" aria-label="收起依据" onClick={close}>
           <X />
@@ -384,13 +384,13 @@ function References({
         </p>
       )}
       {refs
-        .slice()
-        .sort((a, b) => Number(used.has(b.id)) - Number(used.has(a.id)))
-        .map((c) => {
+        .map((c, i) => ({ c, position: i + 1 }))
+        .sort((a, b) => Number(numbers.has(b.position)) - Number(numbers.has(a.position)))
+        .map(({ c, position }) => {
           const note = index.get(c.id)
           const file = answer?.files?.find((file) => file.id === c.id)
           const language = file && staticLanguage(file.name, file.chars)
-          const number = used.get(c.id)
+          const number = numbers.has(position) ? position : undefined
           const color =
             file && number
               ? '#dd592b'
@@ -400,7 +400,7 @@ function References({
           const outdated = !file && c.sha256 && c.sha256 !== note?.sha256
           return (
             <button
-              key={c.id}
+              key={position}
               className="source-item"
               onClick={() => (file ? preview({ file, citation: c }) : open(c.id, c))}
               disabled={!note && !file}
@@ -419,7 +419,12 @@ function References({
                 <ArrowUpRight className="push" size={15} />
               </span>
               <strong>{c.title}</strong>
-              {file && isImage(file) && (
+              {c.file_location && (
+                <small>
+                  {c.file_location} · 附件 {c.file_number}
+                </small>
+              )}
+              {file && isImage(file) && (!c.file_number || c.file_number === position) && (
                 <Thumbnail src={'chat/files/' + file.id + '?part=preview'} name={file.name} large />
               )}
               <p className={file ? 'file-excerpt' : ''}>
@@ -562,14 +567,16 @@ export function ChatPage({
                   if (
                     pending ||
                     !used.has(index + 1) ||
-                    !ref.picture ||
+                    (!ref.picture && !ref.pictures) ||
                     ref.sha256 !== notes.get(ref.id)?.sha256
                   )
                     return []
-                  const picture = notes.get(ref.picture.id)
-                  return picture?.status === 'source' && picture.sha256 === ref.picture.sha256
-                    ? [[picture.id, picture] as const]
-                    : []
+                  return (ref.pictures || (ref.picture ? [ref.picture] : [])).flatMap((link) => {
+                    const picture = notes.get(link.id)
+                    return picture?.status === 'source' && picture.sha256 === link.sha256
+                      ? [[picture.id, picture] as const]
+                      : []
+                  })
                 }),
               )
               const source =
@@ -653,7 +660,7 @@ export function ChatPage({
                             name={note.title}
                           />
                           <span className="file-info">
-                            <small>引用笔记的原图</small>
+                            <small>引用笔记的关联图片</small>
                             <strong>{note.title}</strong>
                           </span>
                           <ArrowUpRight size={14} />
@@ -663,7 +670,7 @@ export function ChatPage({
                   )}
                   {!pending && result.citations.some((c) => c.truncated) && (
                     <small className="cut-note">
-                      长附件仅采用相关节选。点引用编号查看对应原文。
+                      长附件仅展示所选片段。点引用编号核对原文。
                     </small>
                   )}
                   {!pending && i === last && result.mode === 'empty' && !!conflicts.length && (

@@ -592,6 +592,9 @@ main {
 .sample.s2 {
   border-top-style: dashed;
 }
+.sample.s3 {
+  border-top: 2px dashed #188c89;
+}
 .sample.s0 {
   border-bottom: 1px dashed #888;
   height: 5px;

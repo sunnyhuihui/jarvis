@@ -43,6 +43,8 @@ export type Note = {
   organized?: boolean
   indexed?: boolean
   source_ref?: string
+  related_sources?: Record<string, string>
+  linkable?: boolean
   fact_key?: string
   as_of?: string
   organize_action?: 'summary' | 'guide' | 'merge' | 'classify' | 'revise'
@@ -64,7 +66,7 @@ export type Full = Note & {
 export type Edge = {
   source: string
   target: string
-  kind: 'link' | 'similar' | 'tag'
+  kind: 'link' | 'similar' | 'tag' | 'material'
   weight: number
   label: string
 }
@@ -91,6 +93,7 @@ export type Issue = {
 export type Workspace = {
   notes: Note[]
   edges: Edge[]
+  materialEdges: Edge[]
   issues: Issue[]
   waiting: string[]
   warnings: string[]
@@ -98,6 +101,7 @@ export type Workspace = {
   model: string | null
   semantic: boolean
   semanticWarning: string
+  imageModel: { ready: boolean; installed: boolean; runtime: boolean }
   version: string
   governanceVersion: string
   verificationDue: number

@@ -21,6 +21,7 @@ export function AnswerDraft({
             (i + 1) +
             '] ' +
             ref.title +
+            (ref.file_location ? ' · ' + ref.file_location : '') +
             (ref.sha256 ? ' · 版本 ' + ref.sha256.slice(0, 10) : ''),
         ]
       : [],
