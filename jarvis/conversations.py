@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from uuid import uuid4
 
+from .chat_files import Attachment
 from .store import Conflict
 
 
@@ -34,13 +35,29 @@ class Conversations:
                     question TEXT NOT NULL, result TEXT NOT NULL, created TEXT NOT NULL,
                     PRIMARY KEY (chat, position)
                 )""")
+                conn.execute("""CREATE TABLE IF NOT EXISTS chat_files (
+                    id TEXT PRIMARY KEY, chat TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+                    name TEXT NOT NULL, original BLOB NOT NULL, document TEXT NOT NULL,
+                    preview BLOB NOT NULL, source TEXT NOT NULL
+                )""")
+                conn.execute("CREATE INDEX IF NOT EXISTS file_chat ON chat_files(chat)")
                 yield conn
         finally:
             conn.close()
 
     def summaries(self):
         with self._connect() as db:
-            return [dict(row) for row in db.execute("SELECT * FROM conversations ORDER BY updated DESC")]
+            db.execute("BEGIN")
+            entries = {
+                row["id"]: dict(row, attachments=[])
+                for row in db.execute("SELECT * FROM conversations ORDER BY updated DESC")
+            }
+            # length(BLOB) reads the stored size without materializing file contents.
+            for chat, name, size in db.execute(
+                "SELECT chat, name, length(original) FROM chat_files ORDER BY rowid"
+            ):
+                entries[chat]["attachments"].append({"name": name, "size": size})
+            return list(entries.values())
 
     def read(self, uid):
         with self._connect() as db:
@@ -72,7 +89,23 @@ class Conversations:
                 raise Conflict("会话已更改，请重新打开后再提问")
             return row["question"]
 
-    def append(self, uid, count, question, result):
+    def file(self, uid, chat=None):
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT * FROM chat_files WHERE id=? AND (? IS NULL OR chat=?)", (uid, chat, chat)
+            ).fetchone()
+            if not row:
+                raise KeyError(uid)
+            return Attachment(
+                uid,
+                row["name"],
+                row["original"],
+                json.loads(row["document"]),
+                row["preview"],
+                row["source"],
+            )
+
+    def append(self, uid, count, question, result, files=()):
         now = datetime.now(UTC).isoformat()
         with self._connect() as db:
             if uid:
@@ -85,6 +118,24 @@ class Conversations:
             else:
                 uid = uuid4().hex
                 db.execute("INSERT INTO conversations VALUES (?, ?, ?, 1)", (uid, question[:64], now))
+            for file in files:
+                owner = db.execute("SELECT chat FROM chat_files WHERE id=?", (file.id,)).fetchone()
+                if owner:
+                    if owner["chat"] != uid:
+                        raise Conflict("附件属于其他会话，请重新添加")
+                    continue
+                db.execute(
+                    "INSERT INTO chat_files VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        file.id,
+                        uid,
+                        file.name,
+                        file.content,
+                        json.dumps(file.document, ensure_ascii=False),
+                        file.preview,
+                        file.source,
+                    ),
+                )
             db.execute(
                 "INSERT INTO turns VALUES (?, ?, ?, ?, ?)",
                 (uid, count + 1, question, json.dumps(result, ensure_ascii=False), now),

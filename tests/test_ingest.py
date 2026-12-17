@@ -121,7 +121,7 @@ def test_reject_bad_archives(files):
         extract("test.docx", office(**files))
 
 
-@pytest.mark.parametrize("ext", ["png", "jpg", "webp"])
+@pytest.mark.parametrize("ext", ["png", "jpg", "webp", "gif", "tiff"])
 def test_images(ext):
     data = BytesIO()
     Image.new("RGB", (20, 35)).save(data, format="jpeg" if ext == "jpg" else ext)

@@ -12,6 +12,20 @@ Watching *Iron Man*, I always wanted to be able to pick up a conversation with J
 
 ![Graph of fictional product, engineering, reading and daily-life notes](docs/graph.png)
 
+## Compare and reconcile notes in 0.14.0
+
+Open **智能整理 → 深度检查** to compare conflicting passages, check for duplicates in the same project and revisit older notes. With a local BGE model, Jarvis also surfaces paraphrases. Keep both versions, choose one or edit a combined draft. You can undo the decision in **操作记录**. [Details in Chinese](docs/governance.md#深度检查).
+
+## Ask about a screenshot or file in 0.13.0
+
+Paste a screenshot into **知识问答**, drop in a document or choose a file from the vault. Ask a vision-capable model to compare the sources and produce an HTML itinerary. Inspect citations, zoom into the image, switch between source and static preview, or export the sanitized page. The screenshot below uses fictional data and a simulated model.
+
+![Jarvis showing a static itinerary, its source image and a CSV excerpt](docs/chat-html.png)
+
+By default, attached files are used for one turn. **结合知识库** adds matching notes. Review text and image previews before sending to an external model. The local extractor works offline. Saved chat files live in a separate local SQLite database in plaintext. Save important originals to the vault to include them in vault backups. [Details in Chinese](docs/multimodal.md).
+
+These features are in the 0.14.0 source tree. [Build from source](#try-it-from-source) or use a matching bundle. The v0.12.0 download below covers the previous release.
+
 ## A shorter review queue in 0.12.0
 
 Open **智能整理** to check a project or your whole vault. **一键治理** extracts quotes, files cited drafts as references, applies unambiguous display categories and folds identical copies. These local changes can be undone in batches. Jarvis asks you to resolve conflicting facts and approve edits to the original text. When evidence changes, open the side-by-side version check before using a conclusion again.
@@ -76,8 +90,9 @@ Read-only access still permits repeated reads of every eligible note in the vaul
 Install Node.js 24, npm and [uv](https://docs.astral.sh/uv/), then run these commands in the repository.
 
 ```sh
-# From the extracted 0.12.0 source directory
+# From the directory containing pyproject.toml
 npm --prefix web ci
+npm --prefix web test
 npm --prefix web run build
 uv sync --locked --no-editable --extra mcp --extra crypto
 source .venv/bin/activate

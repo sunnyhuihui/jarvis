@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from . import distill, insights, ledger, memory, organize
 from .capture import _check
-from .engine import visible
+from .engine import pending_image, visible
 from .ledger import Batch, Change, Target
 from .store import Conflict, _encode, _now, _restore_fields
 
@@ -192,6 +192,12 @@ def _plan(engine, scope):
         elif n["type"] == "source" and n["status"] == "source":
             if uid in linked:
                 continue
+            if pending_image(n):
+                if n.get("recognition") == "image":
+                    organized.append(_item("image", n, "按选择仅保留原图，仍可识别或补写图注"))
+                else:
+                    suggest(n, "recognize", "可本机识别、补写图注或仅保留原图")
+                continue
             spans = _spans(n)
             if spans:
                 auto(n, "extract", f"提取 {len(spans)} 条原句，保留出处，不写入个人记忆", spans=spans)
@@ -248,10 +254,17 @@ def _plan(engine, scope):
         if n.get("duplicate_of")
     )
     sources = [n for n in work if n["status"] == "source"]
+    recognized = Counter(str(n.get("recognition")) for n in sources)
     citations = [r["reference_check"] for r in catalog.values() if "reference_check" in r]
     coverage = {
         "memory": [len(ready), sum(uid in catalog for uid in inputs)],
-        "sources": [sum(n["id"] in linked or bool(n.get("extracts")) for n in sources), len(sources)],
+        "sources": [
+            sum(
+                n["id"] in linked or bool(n.get("extracts")) or n.get("recognition") == "image"
+                for n in sources
+            ),
+            len(sources),
+        ],
         "citations": [sum(not c["changed"] and not c["blocked"] for c in citations), len(citations)],
         "automation": [len(automatic), len(affected)],
     }
@@ -278,6 +291,14 @@ def _plan(engine, scope):
         "ready": len(ready),
         "carried": carried,
         "coverage": coverage,
+        "media": {
+            "waiting": sum(item["kind"] == "recognize" for item in review),
+            "recognized": recognized["ocr"],
+            "kept": recognized["image"],
+            "captioned": recognized["caption"],
+            "scanned": recognized["pdf-ocr"],
+            "voice": recognized["voice"],
+        },
         "automatic": automatic,
         "review": review,
         "organized": organized,
@@ -311,7 +332,17 @@ def summary(engine, scope=None):
     return {
         **{
             k: view[k]
-            for k in ("score", "total", "affected", "ready", "token", "excluded", "coverage", "carried")
+            for k in (
+                "score",
+                "total",
+                "affected",
+                "ready",
+                "token",
+                "excluded",
+                "coverage",
+                "carried",
+                "media",
+            )
         },
         "automatic": dict(Counter(x["kind"] for x in view["automatic"])),
         "review": dict(Counter(x["kind"] for x in view["review"])),
@@ -392,9 +423,6 @@ def review(engine, token, ids, action, scope=None):
         if not set(ids) <= allowed:
             raise Conflict("选择中包含需要单独确认或已变化的内容")
         stamp = _now()
-        batch = Batch(
-            id=uuid4().hex, created=stamp, actor="jarvis", scope=scope, changes=[], interrupted=True
-        )
         writes = []
         for uid in ids:
             n = by_id[uid]
@@ -403,25 +431,36 @@ def review(engine, token, ids, action, scope=None):
                 if action == "approve"
                 else {"status": "archived", "before_archive": "needs-review"}
             )
-            new = {**n, **updates, "modified": stamp, "governance_batch": batch.id}
-            after = sha256(_encode(new)).hexdigest()
-            batch.changes.append(
-                Change(
-                    **_target(n).model_dump(),
-                    kind=action,
-                    after=after,
-                    original=sha256(_encode(n)).hexdigest(),
-                )
+            writes.append((n, updates, action))
+        return _commit_review(store, log, version, scope, stamp, writes)
+
+
+def _commit_review(store, log, version, scope, stamp, writes, *, unchanged=()):
+    """The caller holds the vault lock and has checked every input version."""
+    batch = Batch(
+        id=uuid4().hex, created=stamp, actor="jarvis", scope=scope, changes=[], interrupted=True
+    )
+    prepared = []
+    for n, updates, action in writes:
+        new = {**n, **updates, "modified": stamp, "governance_batch": batch.id}
+        batch.changes.append(
+            Change(
+                **_target(n).model_dump(),
+                kind=action,
+                refs=[_target(n) for n in unchanged],
+                after=sha256(_encode(new)).hexdigest(),
+                original=sha256(_encode(n)).hexdigest(),
             )
-            writes.append((n, new))
-        log.batches.append(batch)
-        # Persist intent before any write. A crash still leaves an undoable batch.
-        checkpoint = ledger.save(store, log, version)
-        for n, new in writes:
-            store._replace(n, n["sha256"], new, stamp=stamp)
-        batch.interrupted = False
-        ledger.save(store, log, checkpoint)
-        return _batch(batch)
+        )
+        prepared.append((n, new))
+    log.batches.append(batch)
+    # Persist intent before any write. A crash still leaves an undoable batch.
+    checkpoint = ledger.save(store, log, version)
+    for n, new in prepared:
+        store._replace(n, n["sha256"], new, stamp=stamp)
+    batch.interrupted = False
+    ledger.save(store, log, checkpoint)
+    return _batch(batch)
 
 
 def undo(engine, batch_id):
@@ -433,7 +472,7 @@ def undo(engine, batch_id):
             raise Conflict("该批次不存在或已经撤销")
         restore = []
         stamp = batch.reverting or _now()
-        manual = [c for c in batch.changes if c.kind in ("approve", "dismiss")]
+        manual = [c for c in batch.changes if c.kind not in AUTOMATIC]
         current = {n["id"]: n for n in store.all()} if manual else {}
         for c in manual:
             n = current.get(c.id)
@@ -443,6 +482,8 @@ def undo(engine, batch_id):
                 continue
             if batch.reverting and c.restored and n["sha256"] == c.restored:
                 continue
+            if any(current.get(r.id, {}).get("sha256") != r.sha256 for r in c.refs):
+                raise Conflict("核对的另一篇笔记已变化，请在原笔记历史中单独恢复")
             if n["sha256"] != c.after or n.get("governance_batch") != batch.id:
                 raise Conflict("批次中的笔记后来有修改，未覆盖新版本，请从原笔记历史单独恢复")
             history = next(
@@ -450,7 +491,8 @@ def undo(engine, batch_id):
                     rev
                     for rev in store._revisions(c.id)
                     if rev.get("recorded_at") == n["modified"]
-                    and rev.get("original_status") == "needs-review"
+                    and rev.get("original_status")
+                    == ("needs-review" if c.kind in ("approve", "dismiss") else "active")
                 ),
                 None,
             )

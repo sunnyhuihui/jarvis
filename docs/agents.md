@@ -148,7 +148,7 @@ JSON
 
 | 工具 | 输入 | 输出 |
 | --- | --- | --- |
-| `knowledge_health` | 可选 `scope` | 整体健康度、覆盖数、各类待办数量、文件告警数和预览版本 `token`，不提供待核实正文。 |
+| `knowledge_health` | 可选 `scope`、`inspect_days` | 健康度、覆盖数、待办、告警数和预览版本 `token`。指定天数后加做[深度检查](governance.md#深度检查)，只返回数量，不提供正文或笔记 ID。 |
 | `organize_brief` | 必填 `window`，翻页传 `page`、`snapshot` | [知识整理](#知识整理)的材料、版本、快照和排除统计，每页最多 20 条。 |
 | `daily_brief` | 可选 `scope`，默认所有范围 | 旧任务最近 24 小时的变更、摘录和版本依据，最多 30 条。 |
 | `recall_context` | 可选 `query` 和 `limit`，另可选 `scope` 或 `project` | [接续任务](memory.md)，一次只返回一个范围内的有效上下文。未指定查询时给出概览。 |

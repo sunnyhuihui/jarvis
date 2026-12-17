@@ -23,6 +23,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: npm --prefix web ci
+      - run: npm --prefix web test
       - run: npm --prefix web run build
       - run: uv sync --locked --no-editable --extra mcp --extra crypto
       - run: .venv/bin/ruff check jarvis tests scripts macos/*.py

@@ -43,10 +43,30 @@ private func configure() throws -> Settings {
     return try Settings.load(file)
 }
 
+// Keep the real mouse-down while WebKit determines whether the click was on a
+// blank part of the toolbar. Buttons, dialogs and subframes never request a drag.
+final class WorkspaceWindow: NSWindow {
+    private var press: NSEvent?
+
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown { press = event }
+        if event.type == .leftMouseUp { press = nil }
+        super.sendEvent(event)
+    }
+
+    func dragFromToolbar() {
+        guard let event = press, event.window === self, !styleMask.contains(.fullScreen),
+              event.locationInWindow.y > frame.height - 64 else { return }
+        press = nil
+        if event.clickCount == 2 { performZoom(nil) }
+        else if NSEvent.pressedMouseButtons & 1 != 0 { performDrag(with: event) }
+    }
+}
+
 final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate,
-                     WKUIDelegate, WKDownloadDelegate {
+                     WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandler {
     private var service: Service?
-    private var window: NSWindow?
+    private var window: WorkspaceWindow?
     private var browser: WKWebView?
     private var smokeFile: URL?
     private var connecting = false
@@ -71,10 +91,16 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     private func showWindow(_ settings: Settings) {
         let frame = NSScreen.main?.visibleFrame.size ?? CGSize(width: 1280, height: 800)
         let size = NSSize(width: min(frame.width * 0.93, 1440), height: min(frame.height * 0.9, 980))
-        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
-                              styleMask: [.titled, .closable, .miniaturizable, .resizable],
+        let window = WorkspaceWindow(contentRect: NSRect(origin: .zero, size: size),
+                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                               backing: .buffered, defer: false)
         window.title = appName + " · " + (settings.vault as NSString).lastPathComponent
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.titlebarSeparatorStyle = .none
+        window.toolbarStyle = .unified
+        window.toolbar = NSToolbar(identifier: "Jarvis")
+        window.toolbar?.showsBaselineSeparator = false
         window.minSize = NSSize(width: 480, height: 480)
         window.isReleasedWhenClosed = false
         window.delegate = self
@@ -132,6 +158,17 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
             let config = WKWebViewConfiguration()
             config.websiteDataStore = .nonPersistent()
             config.preferences.javaScriptCanOpenWindowsAutomatically = false
+            config.userContentController.add(self, contentWorld: .defaultClient, name: "dragToolbar")
+            config.userContentController.addUserScript(WKUserScript(source: """
+                document.documentElement.dataset.native = 'mac';
+                document.addEventListener('mousedown', e => {
+                  if (e.isTrusted && e.button === 0 && e.target.closest('.top,.brand') &&
+                      !e.target.closest('button,a,input,select,textarea,dialog')) {
+                    e.preventDefault();
+                    window.webkit.messageHandlers.dragToolbar.postMessage(null);
+                  }
+                });
+                """, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: .defaultClient))
             let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 1200, height: 800), configuration: config)
             view.navigationDelegate = self
             view.uiDelegate = self
@@ -158,10 +195,10 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
 
     private func confirmLeaving(_ reply: @escaping (Bool) -> Void) {
         guard let browser = browser else { reply(true); return }
-        browser.evaluateJavaScript("!!document.querySelector('dialog.editor[open]')") { result, _ in
+        browser.evaluateJavaScript("!!document.querySelector('dialog.editor[open],[data-unsaved]')") { result, _ in
             guard result as? Bool == true else { reply(true); return }
             let alert = NSAlert()
-            alert.messageText = "编辑器仍然打开"
+            alert.messageText = "有未完成的编辑或提问"
             alert.informativeText = "离开页面会丢失未保存的内容。"
             alert.addButton(withTitle: "继续编辑")
             alert.addButton(withTitle: "放弃并离开")
@@ -182,13 +219,30 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
 
     func applicationWillTerminate(_ notification: Notification) { service?.close() }
 
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        if message.name == "dragToolbar", message.frameInfo.isMainFrame, message.webView === browser {
+            window?.dragFromToolbar()
+        }
+    }
+
+    private func updateToolbar() {
+        let full = window?.styleMask.contains(.fullScreen) == true
+        browser?.evaluateJavaScript("document.documentElement.classList.toggle('fullscreen', \(full))")
+    }
+
+    func windowDidEnterFullScreen(_ notification: Notification) { updateToolbar() }
+    func windowDidExitFullScreen(_ notification: Notification) { updateToolbar() }
+
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url, let settings = service?.settings else {
             decisionHandler(.cancel)
             return
         }
-        if settings.accepts(url), action.targetFrame?.isMainFrame == true, url.path == "/" || url.path.isEmpty {
+        if action.targetFrame?.isMainFrame == false, action.sourceFrame.isMainFrame,
+           url.absoluteString == "about:srcdoc" || url.absoluteString == "about:blank" {
+            decisionHandler(.allow)
+        } else if settings.accepts(url), action.targetFrame?.isMainFrame == true, url.path == "/" || url.path.isEmpty {
             decisionHandler(.allow)
         } else if action.shouldPerformDownload, url.scheme == "blob",
                   let source = URL(string: String(url.absoluteString.dropFirst(5))), settings.accepts(source) {
@@ -264,6 +318,7 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
 
     // Hidden end-to-end check for a disposable test vault. No normal configuration or windows are used.
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        updateToolbar()
         if smoke { testDownload(webView) }
     }
 
@@ -277,6 +332,7 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
                 ['长期记忆', '.lt-summary'],
                 ['个人画像', '.profile-tabs'],
                 ['知识变化', '.growth'],
+                ['知识问答', '.composer input[type=file][multiple]'],
               ];
               const index = window.jarvisSmokeStep || 0;
               if (index && !document.querySelector(steps[index - 1][1])) return false;
@@ -288,6 +344,9 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
                 window.jarvisSmokeStep = index + 1;
                 return false;
               }
+              if (document.documentElement.dataset.native !== 'mac' ||
+                  document.querySelector('.top').offsetHeight !== 52 ||
+                  !document.querySelector('.compose-tools [aria-label="添加文件或图片"]')) return false;
               const a = document.createElement('a');
               a.href = URL.createObjectURL(new Blob([new Uint8Array([0,255,13,10,128])]));
               a.download = '样例.bin';
@@ -315,7 +374,7 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
             fputs("FAIL: \(error)\n", stderr)
             exit(1)
         }
-        print("PASS: governance, tasks, memory, knowledge changes, file input, binary download")
+        print("PASS: governance, tasks, memory, knowledge changes, unified toolbar, chat attachments, binary download")
         NSApp.terminate(nil)
     }
 }

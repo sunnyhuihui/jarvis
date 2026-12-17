@@ -8,7 +8,8 @@ from contextlib import asynccontextmanager
 from hashlib import sha256
 from importlib.util import find_spec
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
+from urllib.parse import quote
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
@@ -19,6 +20,7 @@ from starlette.concurrency import run_in_threadpool
 
 from . import (
     __version__,
+    chat_files,
     clips,
     connections,
     digest,
@@ -26,6 +28,7 @@ from . import (
     governance,
     growth,
     insights,
+    inspection,
     journal,
     materials,
     media,
@@ -33,11 +36,11 @@ from . import (
     organize,
     tasks,
 )
-from .capture import _SECRET
+from .capture import _SECRET, Memory, capture
 from .clients import Clients
 from .conversations import Conversations
-from .engine import Engine, detail, visible
-from .ingest import EXTENSIONS, MAX_BYTES
+from .engine import Engine, detail, image_source, source_content, visible
+from .ingest import EXTENSIONS, MAX_BYTES, image_preview
 from .models import Models
 from .passages import Evaluation, evaluate
 from .passages import lookup as search_passages
@@ -84,6 +87,11 @@ class Version(Input):
     expected: str
 
 
+class ImageAction(Version):
+    action: Literal["keep", "caption"]
+    text: str = Field(default="", max_length=2000)
+
+
 class Recheck(Version):
     references: list[digest.Reference] = Field(min_length=1, max_length=100)
 
@@ -120,6 +128,12 @@ class Decision(Input):
     keep: Literal["left", "right", "both"]
 
 
+class Reconcile(Decision):
+    keep: Literal["left", "right", "both", "merge"]
+    title: str = Field(default="", max_length=180)
+    body: str = Field(default="", max_length=1_000_000)
+
+
 class ContextQuery(Input):
     scope: str = Field(default="global", min_length=1, max_length=120)
     query: str = Field(default="", max_length=500)
@@ -145,18 +159,32 @@ class Ask(Query):
 
 
 class StreamAsk(Ask):
+    query: str = Field(min_length=1, max_length=4000, pattern=r"\S")
     provider: Literal["extract", "local", "deepseek", "codex", "workbuddy"] = "extract"
     model: str = Field(default="", max_length=160)
     effort: str = Field(default="", pattern=r"^[a-z0-9_-]{0,32}$")
     allow_general: bool = Field(default=False, strict=True)
     conversation: str | None = Field(default=None, pattern="^[a-f0-9]{32}$")
     count: int = Field(default=0, ge=0, le=1_000_000)
-    previous_question: str = Field(default="", max_length=500)
+    previous_question: str = Field(default="", max_length=4000)
     save: bool = Field(default=False, strict=True)
+    files: list[Annotated[str, Field(pattern="^[a-f0-9]{32}$")]] = Field(
+        default_factory=list, max_length=chat_files.MAX_FILES
+    )
+    include_notes: bool = Field(default=False, strict=True)
+    allow_files: bool = Field(default=False, strict=True)
+    preview_token: str = Field(default="", pattern="^[a-f0-9]{64}$")
+    vision: bool = Field(default=False, strict=True)
 
 
 class ChatTitle(Input):
     title: str = Field(min_length=1, max_length=100, pattern=r"\S")
+
+
+class AnswerDraft(Input):
+    title: str = Field(min_length=1, max_length=180)
+    body: str = Field(min_length=1, max_length=64_000)
+    scope: str = Field(min_length=1, max_length=120)
 
 
 class ClientAction(Input):
@@ -199,6 +227,7 @@ def create_app(
     private = not demo and not read_only
     models = Models(store.root, model, model_port)
     chats = Conversations(models) if private else None
+    drafts = chat_files.Drafts(chats)
     providers = Clients() if private else None
     runner = tasks.Tasks(engine, models, providers) if private else None
     executable = Path(sys.executable).with_name("jarvis")
@@ -257,21 +286,35 @@ def create_app(
             except OSError:
                 return error(503, "暂时无法访问知识库目录，请检查磁盘和文件权限")
             if request.method != "GET":
-                if read_only and request.url.path not in (
-                    "/api/ask",
-                    "/api/ask/stream",
-                    "/api/memory",
-                    "/api/search",
-                    "/api/find",
-                    "/api/passages",
-                    "/api/recall/evaluate",
-                    "/api/analyze",
-                    "/api/organize/preview",
-                    "/api/tasks/preview",
+                chat_draft = (
+                    request.method == "POST"
+                    and (
+                        request.url.path == "/api/chat/files"
+                        or request.url.path.startswith("/api/chat/source/")
+                    )
+                ) or (request.method == "DELETE" and request.url.path.startswith("/api/chat/files/"))
+                if (
+                    read_only
+                    and not chat_draft
+                    and request.url.path
+                    not in (
+                        "/api/ask",
+                        "/api/ask/stream",
+                        "/api/memory",
+                        "/api/search",
+                        "/api/find",
+                        "/api/passages",
+                        "/api/recall/evaluate",
+                        "/api/analyze",
+                        "/api/organize/preview",
+                        "/api/tasks/preview",
+                    )
                 ):
                     return error(403, "当前知识库为只读模式")
                 size = request.headers.get("content-length", "0" if request.method == "DELETE" else "")
-                limit = MAX_BYTES if request.url.path == "/api/import" else 6_000_000
+                limit = (
+                    MAX_BYTES if request.url.path in ("/api/import", "/api/chat/files") else 6_000_000
+                )
                 if request.url.path in ("/api/models", "/api/models/test", "/api/connections"):
                     if not private:
                         return error(403, "演示和只读模式不允许修改或测试连接")
@@ -282,7 +325,7 @@ def create_app(
         res = await call_next(request)
         res.headers.update(
             {
-                "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'",
+                "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'",
                 "X-Content-Type-Options": "nosniff",
                 "Referrer-Policy": "no-referrer",
                 "Cache-Control": "no-store",
@@ -397,6 +440,18 @@ def create_app(
     def health(scope: str | None = None):
         return governance.report(engine, scope)
 
+    @app.get("/api/governance/inspect")
+    def inspect_notes(scope: str | None = None, days: int = 180):
+        return inspection.scan(engine, scope, days, index)
+
+    @app.get("/api/governance/pair")
+    def compare_notes(left: str, right: str):
+        return inspection.comparison(engine, left, right)
+
+    @app.post("/api/governance/reconcile")
+    def reconcile(data: Reconcile):
+        return inspection.reconcile(engine, index=index, **data.model_dump())
+
     @app.post("/api/governance/run")
     def run_governance(data: GovernanceRun):
         return governance.execute(engine, **data.model_dump())
@@ -472,17 +527,22 @@ def create_app(
     def question_context():
         snapshot = store.all()
         notes = memory.available(engine, snapshot=snapshot)
-        return notes, {
-            "total": len(snapshot),
-            "active": sum(map(visible, snapshot)),
-            "ready": len(notes),
-        }
+        pictures = {n["id"]: {"id": n["id"], "sha256": n["sha256"]} for n in snapshot if image_source(n)}
+        return (
+            notes,
+            {
+                "total": len(snapshot),
+                "active": sum(map(visible, snapshot)),
+                "ready": len(notes),
+            },
+            pictures,
+        )
 
     @app.post("/api/ask")
     def ask(data: Ask):
         from .assistant import ask as answer
 
-        notes, inventory = question_context()
+        notes, inventory, _ = question_context()
         if not private:
             return answer(notes, data.query, model, model_port, index, inventory=inventory)
         return models.ask(notes, data.query, index, allow_cloud=data.allow_cloud, inventory=inventory)
@@ -490,6 +550,55 @@ def create_app(
     @app.get("/api/conversations")
     def conversations():
         return chats.summaries() if chats else []
+
+    @app.post("/api/chat/files")
+    async def attach(request: Request, filename: str):
+        content = await request.body()
+        file = await run_in_threadpool(chat_files.prepare, filename, content)
+        return drafts.add(file)
+
+    @app.post("/api/chat/suggest")
+    def suggest_answer(data: AnswerDraft):
+        if not private:
+            return error(403, "临时模式无法保存问答建议")
+        item = Memory(**data.model_dump(), source="Jarvis 问答", tags=["问答摘录"])
+        return capture(store, "other", item)
+
+    @app.post("/api/chat/source/{uid}")
+    def attach_source(uid: str, data: Version):
+        return drafts.add(chat_files.from_source(store, uid, data.expected))
+
+    @app.get("/api/chat/files/{uid}")
+    def chat_file(uid: str, part: Literal["original", "preview", "text", "table"] = "original"):
+        file = drafts.get(uid)
+        if part == "table":
+            return file.table()
+        if part == "preview":
+            if not file.preview:
+                raise KeyError(uid)
+            return Response(file.preview, media_type="image/jpeg")
+        if part == "text":
+            return Response(file.document["body"], media_type="text/plain")
+        return Response(
+            file.content,
+            media_type="application/octet-stream",
+            headers={"Content-Disposition": "attachment; filename*=UTF-8''" + quote(file.name, safe="")},
+        )
+
+    @app.delete("/api/chat/files/{uid}")
+    def discard_file(uid: str):
+        drafts.discard(uid)
+        return {"ok": True}
+
+    @app.post("/api/chat/files/{uid}/import")
+    def import_file(uid: str):
+        if not private:
+            return error(403, "临时模式不允许将会话附件写入知识库")
+        file = drafts.get(uid)
+        if file.source:
+            return error(409, "这份附件来自资料库，无需重复导入")
+        note, action = engine._source(file.name, file.content, file.document)
+        return imported(note, action, True)
 
     @app.get("/api/conversations/{uid}")
     def conversation(uid: str):
@@ -513,16 +622,51 @@ def create_app(
         chats.delete(uid, count)
         return {"ok": True}
 
+    def chat_input(data):
+        files = drafts.select(data.files, data.conversation)
+        if data.vision and (
+            data.provider not in ("codex", "workbuddy", "local") or not any(f.preview for f in files)
+        ):
+            raise ValueError("请添加图片并选择支持看图的模型")
+        context = question_context() if not files or data.include_notes else ([], {}, {})
+        if not files:
+            return context, files, None, ""
+        evidence = chat_files.evidence(files, data.query.strip(), context[0], vision=data.vision)
+        # Bind review to exactly what this turn can send, including order and retrieval results.
+        settings = data.model_dump(
+            include={"query", "provider", "model", "effort", "vision", "include_notes"}
+        )
+        digest = sha256(json.dumps([settings, evidence], ensure_ascii=False, sort_keys=True).encode())
+        return context, files, evidence, digest.hexdigest()
+
+    @app.post("/api/chat/preview")
+    def preview_delivery(data: StreamAsk):
+        if not private or not data.files or data.provider in ("local", "extract"):
+            return error(403, "只在个人库使用外部模型发送附件前预览")
+        _, files, evidence, token = chat_input(data)
+        if (
+            not data.vision
+            and len(evidence["citations"]) == len(files)
+            and not any(f["chars"] for f in evidence["files"])
+        ):
+            return error(400, "没有识别到文字。请选择支持看图的模型并勾选发送图片。")
+        return {"token": token, "citations": evidence["citations"]}
+
     @app.post("/api/ask/stream")
     def stream_answer(data: StreamAsk):
-        if data.provider not in ("extract", "local") and not (private and data.allow_cloud):
+        remote = data.provider not in ("extract", "local")
+        if remote and not (private and data.allow_cloud):
             return error(403, "本次提问未授权使用外部模型")
+        if remote and data.files and not (data.allow_files and data.preview_token):
+            return error(403, "请预览并确认本次向外部模型发送的附件内容")
+        (notes, inventory, pictures), files, evidence, token = chat_input(data)
+        if remote and files and data.preview_token != token:
+            return error(409, "本轮提问、模型或材料已变化。请重新预览后再发送。")
         previous = data.previous_question
         if data.save and chats:
             previous = chats.previous(data.conversation, data.count)
         query = data.query.strip()
-        notes, inventory = question_context()
-        versions = {n["id"]: n["sha256"] for n in notes}
+        by_id = {n["id"]: n for n in notes}
 
         def events():
             chunks = models.stream(
@@ -538,13 +682,19 @@ def create_app(
                 previous_question=previous,
                 clients=providers,
                 defaults_only=not private,
+                attachments=evidence,
+                images=[f.preview for f in files if f.preview] if data.vision else (),
             )
             try:
                 for event in chunks:
                     if event["type"] == "done":
                         result = event["result"]
                         for ref in [*result["citations"], *result.get("related", [])]:
-                            ref["sha256"] = versions.get(ref["id"])
+                            if not ref.get("file") and (note := by_id.get(ref["id"])):
+                                ref["sha256"] = note["sha256"]
+                                # Local-only link, resolved after generation and never sent to the model.
+                                if picture := pictures.get(note.get("source_ref")):
+                                    ref["picture"] = picture
                         if data.save and chats:
                             if _SECRET.search(query) or _SECRET.search(
                                 json.dumps(result, ensure_ascii=False)
@@ -553,8 +703,10 @@ def create_app(
                             else:
                                 try:
                                     event["conversation"] = chats.append(
-                                        data.conversation, data.count, query, result
+                                        data.conversation, data.count, query, result, files
                                     )
+                                    for file in files:
+                                        drafts.discard(file.id)
                                 except (OSError, sqlite3.Error, ValueError):
                                     event["notice"] = "会话已变更或无法写入，本轮未保存"
                     yield json.dumps(event, ensure_ascii=False) + "\n"
@@ -669,6 +821,16 @@ def create_app(
     @app.post("/api/notes/{id}/recognize")
     def recognize(id: str, data: Version):
         return imported(engine.recognize(id, data.expected), "recognized", True)
+
+    @app.get("/api/notes/{id}/preview")
+    def preview_image(id: str, expected: str):
+        content = source_content(store, store.get(id), expected)
+        return Response(image_preview(content), media_type="image/jpeg")
+
+    @app.post("/api/notes/{id}/image")
+    def describe_image(id: str, data: ImageAction):
+        note = engine.describe_image(id, **data.model_dump())
+        return imported(note, "recognized" if data.action == "caption" else "kept", True)
 
     @app.get("/api/notes/{id}/original")
     def original(id: str):

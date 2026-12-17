@@ -6,6 +6,7 @@
 
 ```sh
 npm --prefix web ci
+npm --prefix web test
 npm --prefix web run build
 uv sync --locked --no-editable --extra mcp --extra crypto
 .venv/bin/ruff check jarvis tests scripts macos/*.py
@@ -18,6 +19,9 @@ uv build --wheel
 前端文件生成到 jarvis/static，Git 默认忽略它们。wheel 必须在前端构建之后生成。独立安装后应包含 index.html、客户端 JavaScript、CSS、图标和 THIRD_PARTY.md 和 LOBE_ICONS_LICENSE.txt。校验脚本会逐字节比对本次构建与包内文件，拒绝额外或过期资源。源码 ZIP 从审核过的 Git 版本导出即可。请在发布页明确区分源码与包含前端的 wheel。
 
 ## 验证新用户体验
+
+- [图片与文件问答](multimodal.md)使用合成海报、CSV 和扫描件。验证选择、拖放、粘贴、取消外发、核对文字、停答恢复、引用定位、历史复用、资料另存及删除会话。模拟视觉客户端，检查服务不主动发送历史附件和知识库图片。
+- 在本机 WebKit 与浏览器验证单排工具栏、菜单、窄屏、外链图片确认、卡片预览与下载。用含脚本、外链和表单的 HTML 检查是否有意外网络请求。只读和演示允许内存中的临时附件，但不得改库或创建会话历史。
 
 - 在库外新建虚拟环境，安装 wheel，在非源码目录运行 `jarvis demo --open`，确认图谱和问答可用。退出后重新启动，示例应恢复初始状态。
 - 另选空目录运行 `serve`，创建含双链的笔记、导入同一文件两次、提炼资料、比较冲突、恢复版本。用只读模式确认所有写接口拒绝写入。验证备份解压后的正文和原件。

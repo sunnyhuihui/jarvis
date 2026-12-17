@@ -14,6 +14,7 @@
   --paper: #f8f8f7;
   --accent: #e85e2e;
   --hover: #efefed;
+  --bar: 58px;
   --shadow: 0 1px 3px #26251e08, 0 2px 6px #26251e06;
   line-height: 1.55;
   font-synthesis: none;
@@ -171,7 +172,7 @@ hr {
 aside {
   background: #f8f8f7;
   border-right: 1px solid #e6e6e4;
-  width: clamp(218px, 17.3vw, 264px);
+  width: clamp(224px, 17vw, 254px);
   flex: none;
   display: flex;
   flex-direction: column;
@@ -181,17 +182,17 @@ aside {
 .brand {
   display: flex;
   align-items: center;
-  height: 76px;
+  height: var(--bar);
   flex: none;
   padding: 0 5px;
   color: #202223;
-  font-size: 24px;
+  font-size: 21px;
   letter-spacing: -0.9px;
   font-weight: 675;
   gap: 9px;
 }
 .brand img {
-  width: 34px;
+  width: 28px;
 }
 .brand .brand-guide {
   letter-spacing: inherit;
@@ -211,7 +212,8 @@ aside {
   color: #929495;
 }
 .quick-search {
-  height: 37px;
+  margin-top: 10px;
+  height: 35px;
   flex: none;
   justify-content: flex-start;
   background: #fff;
@@ -380,10 +382,76 @@ main {
   gap: 10px;
 }
 .top {
-  padding: 0 28px;
-  height: 72px;
+  padding: 0 22px 0 26px;
+  height: var(--bar);
   flex: none;
   border-bottom: 1px solid var(--line);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.top h1 {
+  white-space: nowrap;
+  letter-spacing: -0.35px;
+  font-size: 17px;
+  font-weight: 630;
+}
+.top .actions {
+  flex: none;
+  gap: 8px;
+}
+.top .btn {
+  height: 32px;
+  padding: 0 12px;
+  box-shadow: none;
+  border-radius: 8px;
+  gap: 6px;
+}
+.top .quiet {
+  border-color: transparent;
+  color: #53585b;
+  padding-inline: 8px;
+}
+.top .quiet:not(:disabled):hover,
+.ref-toggle[aria-pressed='true'] {
+  background: #f1f2f1;
+  border-color: transparent;
+  color: #373a3c;
+}
+.top .stats:has(.thread-name:empty) {
+  border: 0;
+}
+.native-version {
+  display: none;
+}
+:root[data-native] {
+  --bar: 52px;
+  --controls: 94px;
+}
+[data-native] .native-version {
+  display: inline;
+}
+[data-native] .brand .brand-guide small {
+  display: none;
+}
+[data-native] .brand {
+  padding-left: calc(var(--controls) - 15px);
+  padding-right: 0;
+  gap: 4px;
+  user-select: none;
+  -webkit-user-select: none;
+  font-size: 19px;
+}
+[data-native] .brand img {
+  width: 24px;
+}
+[data-native] .brand-guide {
+  gap: 6px;
+}
+[data-native] .focus .top {
+  padding-left: var(--controls);
+}
+[data-native].fullscreen {
+  --controls: 19px;
 }
 .stats {
   font-size: 13px;
@@ -1193,12 +1261,6 @@ article td {
     padding: 12px 4px;
     margin: 8px 1px 13px;
   }
-  .brand {
-    height: 66px;
-  }
-  .top {
-    height: 65px;
-  }
   .workspace {
     padding: 11px 6px;
     min-height: 61px;
@@ -1228,6 +1290,9 @@ article td {
   }
 }
 @media (max-width: 870px) {
+  [data-native] .top {
+    padding-left: var(--controls);
+  }
   aside {
     display: none;
   }
@@ -1260,7 +1325,6 @@ article td {
   .top {
     padding: 0 12px;
     gap: 5px;
-    height: 59px;
   }
   .actions {
     gap: 6px;
@@ -1275,9 +1339,12 @@ article td {
     display: none;
   }
   .top .btn {
-    width: 35px;
-    height: 33px;
+    width: 32px;
+    height: 32px;
     padding: 0;
+  }
+  .top .actions {
+    gap: 4px;
   }
   .zoom {
     bottom: 128px;

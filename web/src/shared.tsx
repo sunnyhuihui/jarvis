@@ -33,7 +33,7 @@ export type Note = {
   reviewed_at?: string
   attachment: boolean
   filename?: string
-  recognition?: 'pdf' | 'pdf-ocr' | 'ocr' | 'voice' | 'html'
+  recognition?: 'pdf' | 'pdf-ocr' | 'ocr' | 'voice' | 'html' | 'image' | 'caption'
   web_url?: string
   evidence: string
   summary?: string
@@ -68,6 +68,17 @@ export type Edge = {
   weight: number
   label: string
 }
+export type InspectionPair = {
+  left_quote?: string
+  right_quote?: string
+  mode: 'semantic' | 'terms' | 'rules' | 'exact'
+  expected_left: string
+  expected_right: string
+  merge_left: string
+  merge_right: string
+  protected_left: boolean
+  protected_right: boolean
+}
 export type Issue = {
   left: string
   right: string
@@ -75,6 +86,7 @@ export type Issue = {
   reason: string
   left_quote?: string
   right_quote?: string
+  inspection?: InspectionPair
 }
 export type Workspace = {
   notes: Note[]
@@ -185,7 +197,7 @@ export function Dialog({
       <section>
         <header>
           <h2>{title}</h2>
-          <button aria-label="关闭" className="icon" onClick={close}>
+          <button type="button" aria-label="关闭" className="icon" onClick={close}>
             <X />
           </button>
         </header>
@@ -199,4 +211,10 @@ export function Dot({ id }: { id: Cat }) {
 }
 
 export const agentName = (id?: string) =>
-  id === 'codex' ? 'Codex' : id === 'workbuddy' ? 'WorkBuddy' : id === 'claude' ? 'Claude' : '其他助手'
+  id === 'codex'
+    ? 'Codex'
+    : id === 'workbuddy'
+      ? 'WorkBuddy'
+      : id === 'claude'
+        ? 'Claude'
+        : '其他助手'

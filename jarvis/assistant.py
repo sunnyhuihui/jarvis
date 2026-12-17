@@ -10,7 +10,7 @@ from .retrieval import related
 
 _QUESTION_WORDS = re.compile(
     r"请问|告诉我|帮我|关于|介绍一下|进行|之前|平时|通常|为什么|怎么做|怎么|如何做|如何|怎样|什么时间|什么时候|什么|"
-    r"有哪些|有没有|多少|哪里|哪个|哪些|几点|需要|应该|可以|我们|我的|[我的是吗呢呀]"
+    r"有哪些|有没有|多少|哪里|哪个|哪些|几点|何时|需要|应该|可以|我们|我的|[我的是吗呢呀]"
 )
 _STOP = frozenset(
     [
@@ -509,7 +509,7 @@ def _payload(system, data, model):
     }
 
 
-def _response_text(data):
+def _response_text(data, *, limit=4096):
     if len(data) > 65536:
         raise ValueError("Response too large")
     choice = json.loads(data)["choices"][0]
@@ -523,7 +523,7 @@ def _response_text(data):
     ):
         raise ValueError("Only text is accepted")
     answer = message["content"]
-    if not isinstance(answer, str) or len(answer) > 4096 or not answer.strip():
+    if not isinstance(answer, str) or len(answer) > limit or not answer.strip():
         raise ValueError("Invalid text response")
     return answer.strip()
 
@@ -541,10 +541,30 @@ class CitationError(ValueError):
     """The model did not cite the supplied evidence correctly."""
 
 
+_HTML_TAGS = (
+    r"html|head|body|style|header|section|main|div|article|table|svg|h[1-6]|figure|p|ul|ol|blockquote"
+)
+_HTML_START = re.compile(
+    rf"^ {{0,3}}<(?:!doctype\s+html|{_HTML_TAGS}|img)\b", re.IGNORECASE | re.MULTILINE
+)
+_HTML_END = re.compile(rf"</(?:{_HTML_TAGS}|footer)\s*>|<img\b[^>]*>", re.IGNORECASE)
+
+
+def citation_numbers(answer):
+    # Array indices and link labels are not evidence. Keep this in step with
+    # the reader, which renders code blocks separately from prose citations.
+    prose = re.sub(r"(?ms)^ {0,3}(`{3,}|~{3,})[^\n]*\n.*?(?:^ {0,3}\1[ \t]*$|\Z)", "", answer)
+    if prose == answer and (start := _HTML_START.search(prose)):
+        end = max((m.end() for m in _HTML_END.finditer(prose, start.start())), default=start.start())
+        prose = prose[: start.start()] + prose[end:]
+    prose = re.sub(r"`[^`\n]*`", "", prose)
+    return set(re.findall(r"(?<!!)\[([0-9]+)\](?!\()", prose))
+
+
 def _check_citations(answer, count):
     if not re.sub(r"\[\d+\]", "", answer).strip():
         raise CitationError("Empty answer")
-    refs = set(re.findall(r"\[([0-9]+)\]", answer))
+    refs = citation_numbers(answer)
     if not refs or not refs <= {str(i) for i in range(1, count + 1)}:
         raise CitationError("Missing or unsupported citation")
     return answer.strip()

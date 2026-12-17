@@ -1,10 +1,16 @@
-import { Children, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import Markdown from './Markdown'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { AnswerText } from './AnswerText'
+import { staticLanguage } from './answerMarkup'
+import { AnswerDraft } from './AnswerDraft'
+import { CopyText } from './CodeBlock'
 import {
   ArrowUp,
   ArrowUpRight,
-  Check,
-  Copy,
+  BookmarkPlus,
+  CornerDownLeft,
+  RotateCcw,
+  Paperclip,
+  Images,
   History,
   Link2,
   MessageCircle,
@@ -25,28 +31,58 @@ import {
   err,
   type Issue,
   type Open,
+  type Result,
   type Workspace,
 } from './shared'
 import { ModelPicker } from './ModelPicker'
+import {
+  AttachmentTools,
+  DraftFiles,
+  FileButton,
+  FilePreview,
+  SendConsent,
+  Thumbnail,
+  type FileView,
+} from './ChatFiles'
+import { fileSize, isImage } from './useChatFiles'
 import { names, modelName, effortName, type Chat, type Summary, type Answer } from './useChat'
 import { layout } from './layout'
 import './chat.css'
+import './attachments.css'
 
 export function Composer({
   chat,
+  db,
+  save,
   settings,
   submit,
   graph = false,
   history,
 }: {
   chat: Chat
+  db: Workspace
+  save: (result: Result) => void
   settings: () => void
-  submit: () => void
+  submit: (token?: string) => void
   graph?: boolean
   history?: () => void
 }) {
   const { choice, draft, busy, remote } = chat
   const area = useRef<HTMLTextAreaElement>(null)
+  const input = useRef<HTMLInputElement>(null)
+  const [view, preview] = useState<FileView>()
+  const [consent, confirm] = useState('')
+  const { files } = chat
+  const delivery = JSON.stringify(chat.outgoing)
+  const disabled =
+    busy ||
+    chat.loading ||
+    !!chat.checking ||
+    files.blocked ||
+    (!draft.trim() && !files.ready.length)
+  function pick() {
+    input.current?.click()
+  }
   useEffect(() => {
     const field = area.current!
     field.style.height = 'auto'
@@ -56,94 +92,156 @@ export function Composer({
     if (!graph && !busy && !chat.loading) area.current?.focus()
   }, [graph, busy, chat.loading])
   return (
-    <form
-      className={'composer' + (graph ? ' graph-composer' : '')}
-      onSubmit={(e) => {
-        e.preventDefault()
-        if (draft.trim() && !busy && !chat.loading && !chat.checking) submit()
-      }}
-    >
-      <div className="compose-input">
-        <Sparkles size={19} />
-        <textarea
-          ref={area}
-          rows={1}
-          maxLength={500}
-          aria-label="问问 Jarvis"
-          readOnly={busy || chat.loading}
-          value={draft}
-          onChange={(e) => chat.write(e.target.value)}
-          placeholder={graph || !chat.turns.length ? '问问 Jarvis，关于你的知识…' : '继续追问…'}
-          onKeyDown={(e) => {
-            if (
-              e.key === 'Enter' &&
-              !e.shiftKey &&
-              !e.nativeEvent.isComposing &&
-              e.keyCode !== 229
-            ) {
-              e.preventDefault()
-              e.currentTarget.form?.requestSubmit()
-            }
+    <>
+      <form
+        className={'composer' + (graph ? ' graph-composer' : '')}
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (disabled) return
+          if (files.ready.length && remote) confirm(delivery)
+          else submit()
+        }}
+      >
+        <input
+          hidden
+          ref={input}
+          type="file"
+          multiple
+          accept={db.extensions.join(',')}
+          onChange={(e) => {
+            files.add(Array.from(e.target.files || []))
+            e.target.value = ''
+            area.current?.focus()
           }}
         />
-      </div>
-      <div className="compose-tools">
-        <ModelPicker chat={chat} settings={settings} />
-        {chat.persistent && (
-          <button
-            type="button"
-            className="icon"
-            aria-label="配置模型"
-            title="配置模型与授权"
-            disabled={!!chat.checking}
-            onClick={settings}
-          >
-            <SlidersHorizontal size={16} />
-          </button>
+        <DraftFiles chat={chat} preview={(file) => preview({ file })} />
+        <div className="compose-input">
+          <Sparkles size={19} />
+          <textarea
+            ref={area}
+            rows={1}
+            maxLength={4000}
+            aria-label="问问 Jarvis"
+            readOnly={busy || chat.loading}
+            value={draft}
+            onChange={(e) => chat.write(e.target.value)}
+            placeholder={
+              files.items.length
+                ? '想了解附件里的什么？直接发送可提炼要点'
+                : graph || !chat.turns.length
+                  ? '问问 Jarvis，或粘贴截图、拖入文件…'
+                  : '继续追问，或添加图片和文件…'
+            }
+            onPaste={(e) => {
+              if (busy || chat.loading) return
+              const pasted = Array.from(e.clipboardData.files)
+              if (pasted.length) {
+                e.preventDefault()
+                e.stopPropagation()
+                files.add(pasted)
+                return
+              }
+              const text = e.clipboardData.getData('text/plain')
+              const field = e.currentTarget
+              if (text.length + draft.length - (field.selectionEnd - field.selectionStart) > 4000) {
+                e.preventDefault()
+                files.add([new File([text], '粘贴的文本.txt', { type: 'text/plain' })])
+              }
+            }}
+            onKeyDown={(e) => {
+              if (
+                e.key === 'Enter' &&
+                !e.shiftKey &&
+                !e.nativeEvent.isComposing &&
+                e.keyCode !== 229
+              ) {
+                e.preventDefault()
+                e.currentTarget.form?.requestSubmit()
+              }
+            }}
+          />
+        </div>
+        <div className="compose-tools">
+          <AttachmentTools chat={chat} db={db} pick={pick} />
+          <i className="tool-divider" />
+          <ModelPicker chat={chat} settings={settings} />
+          {chat.persistent && (
+            <button
+              type="button"
+              className="icon"
+              aria-label="配置模型"
+              title="配置模型与授权"
+              disabled={!!chat.checking}
+              onClick={settings}
+            >
+              <SlidersHorizontal size={16} />
+            </button>
+          )}
+          {history && (
+            <button
+              type="button"
+              className="icon"
+              aria-label="历史会话"
+              title="历史会话"
+              onClick={history}
+            >
+              <History size={17} />
+            </button>
+          )}
+          {draft.length > 3800 && <small>{draft.length}/4000</small>}
+          <div className="push" />
+          {busy ? (
+            <button
+              type="button"
+              key="stop"
+              className="compose-send"
+              aria-label="停止回答"
+              onClick={chat.stop}
+            >
+              <Square size={13} fill="currentColor" />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              key="send"
+              className="compose-send"
+              aria-label="提问"
+              disabled={disabled}
+            >
+              <ArrowUp size={19} />
+            </button>
+          )}
+        </div>
+        {remote && !chat.checking && (
+          <small className="send-notice">
+            {names[choice.provider]}
+            {files.items.length
+              ? ' · 外发附件前会再次确认'
+              : ' 将收到问题和最多 3 段摘录，可能计费'}
+            {chat.strict && !files.items.length ? ' · 仅依据笔记回答' : ''}
+          </small>
         )}
-        {history && (
-          <button
-            type="button"
-            className="icon"
-            aria-label="历史会话"
-            title="历史会话"
-            onClick={history}
-          >
-            <History size={17} />
-          </button>
-        )}
-        {draft.length > 440 && <small>{draft.length}/500</small>}
-        <div className="push" />
-        {busy ? (
-          <button
-            type="button"
-            key="stop"
-            className="compose-send"
-            aria-label="停止回答"
-            onClick={chat.stop}
-          >
-            <Square size={13} fill="currentColor" />
-          </button>
-        ) : (
-          <button
-            type="submit"
-            key="send"
-            className="compose-send"
-            aria-label="提问"
-            disabled={!draft.trim() || chat.loading || !!chat.checking}
-          >
-            <ArrowUp size={19} />
-          </button>
-        )}
-      </div>
-      {remote && !chat.checking && (
-        <small className="send-notice">
-          {names[choice.provider]} 将收到问题和最多 3 段摘录，可能计费
-          {chat.strict ? ' · 仅依据笔记回答' : ''}
-        </small>
+        {chat.configWarning && <small className="send-notice">{chat.configWarning}</small>}
+      </form>
+      {view && (
+        <FilePreview
+          view={view}
+          close={() => preview(undefined)}
+          save={chat.persistent ? save : undefined}
+        />
       )}
-      {chat.configWarning && <small className="send-notice">{chat.configWarning}</small>}
-    </form>
+      {consent === delivery && (
+        <SendConsent
+          chat={chat}
+          delivery={delivery}
+          close={() => confirm('')}
+          confirm={(token) => {
+            confirm('')
+            if (!disabled) submit(token)
+          }}
+        />
+      )}
+    </>
   )
 }
 
@@ -219,6 +317,7 @@ function usedNumbers(answer?: Answer, pending = false) {
   const used = new Set<number>()
   if (!answer || ['related', 'empty', 'general'].includes(answer.mode)) return used
   if (pending || answer.mode !== 'model') answer.citations.forEach((_, i) => used.add(i + 1))
+  else if (answer.cited) answer.cited.forEach((n) => used.add(n))
   else for (const match of answer.answer.matchAll(/\[(\d+)\]/g)) used.add(Number(match[1]))
   return used
 }
@@ -229,7 +328,9 @@ function References({
   db,
   open,
   close,
+  preview,
 }: {
+  preview: (view: FileView) => void
   answer?: Answer
   pending: boolean
   db: Workspace
@@ -243,26 +344,32 @@ function References({
     () => new Map(key.split(',').flatMap((id, i) => (id ? [[id, i + 1] as const] : []))),
     [key],
   )
+  const hasNotes = refs.some((ref) => !ref.file)
+  const hasFiles = !!answer?.files?.length
   const index = new Map(db.notes.map((n) => [n.id, n]))
   return (
     <section className="references" aria-label="回答依据">
       <header>
         <Network size={17} />
         <h2>{pending ? '本轮检索' : answer?.mode === 'overview' ? '代表笔记' : '回答依据'}</h2>
-        <small className="push">{used.size} 篇</small>
+        <small className="push">
+          {used.size} {hasFiles ? '项' : '篇'}
+        </small>
         <button className="icon ref-close" aria-label="收起依据" onClick={close}>
           <X />
         </button>
       </header>
-      <div className="map-box">
-        <EvidenceGraph db={db} used={used} open={open} />
-        <div className="map-key">
-          <i />
-          {pending ? '已检索' : answer?.mode === 'overview' ? '示例' : '已引用'}
-          <i />
-          未引用
+      {hasNotes && refs.some((ref) => !ref.file && used.has(ref.id)) && (
+        <div className="map-box">
+          <EvidenceGraph db={db} used={used} open={open} />
+          <div className="map-key">
+            <i />
+            {pending ? '已检索' : answer?.mode === 'overview' ? '示例' : '已引用'}
+            <i />
+            未引用
+          </div>
         </div>
-      </div>
+      )}
       {!refs.length && (
         <p>
           {!answer
@@ -281,27 +388,53 @@ function References({
         .sort((a, b) => Number(used.has(b.id)) - Number(used.has(a.id)))
         .map((c) => {
           const note = index.get(c.id)
+          const file = answer?.files?.find((file) => file.id === c.id)
+          const language = file && staticLanguage(file.name, file.chars)
           const number = used.get(c.id)
-          const color = number && note ? categories[note.category].color : '#999fa5'
-          const outdated = c.sha256 && c.sha256 !== note?.sha256
+          const color =
+            file && number
+              ? '#dd592b'
+              : number && note
+                ? categories[note.category].color
+                : '#999fa5'
+          const outdated = !file && c.sha256 && c.sha256 !== note?.sha256
           return (
             <button
               key={c.id}
               className="source-item"
-              onClick={() => open(c.id, c)}
-              disabled={!note}
+              onClick={() => (file ? preview({ file, citation: c }) : open(c.id, c))}
+              disabled={!note && !file}
             >
               <span style={{ color }}>
                 {number && <b style={{ background: color }}>{number}</b>}
-                {number
-                  ? note && categories[note.category].label
-                  : answer?.mode === 'related'
-                    ? '语义相近'
-                    : '检索命中 · 未引用'}
+                {file
+                  ? number
+                    ? '会话附件'
+                    : '附件 · 未引用'
+                  : number
+                    ? note && categories[note.category].label
+                    : answer?.mode === 'related'
+                      ? '语义相近'
+                      : '检索命中 · 未引用'}
                 <ArrowUpRight className="push" size={15} />
               </span>
               <strong>{c.title}</strong>
-              <p>{c.excerpt}</p>
+              {file && isImage(file) && (
+                <Thumbnail src={'chat/files/' + file.id + '?part=preview'} name={file.name} large />
+              )}
+              <p className={file ? 'file-excerpt' : ''}>
+                {language
+                  ? language.toUpperCase() + ' 源码 · ' + file.chars.toLocaleString() + ' 字符'
+                  : file && isImage(file)
+                    ? c.excerpt.replace(/\n+/g, ' · ')
+                    : c.excerpt}
+              </p>
+              {file && (
+                <small>
+                  {fileSize(file.size)} · {c.truncated ? '已节选 · ' : ''}
+                  {isImage(file) ? '查看图片' : '定位原文'}
+                </small>
+              )}
               {outdated && (
                 <small className="bad">
                   {note ? '原文已更新，以上为当时摘录' : '原笔记已移除'}
@@ -330,99 +463,84 @@ function References({
   )
 }
 
-function AnswerText({ answer, open }: { answer: Answer; open: Open }) {
-  const references = (children: ReactNode) =>
-    Children.map(children, (child) => (typeof child === 'string' ? link(child) : child))
-  if (answer.mode === 'extract') return <div className="extract-text">{link(answer.answer)}</div>
-  return (
-    <Markdown
-      components={{
-        img: () => null,
-        a: ({ children }) => <>{children}</>,
-        p: ({ children }) => <p>{references(children)}</p>,
-        li: ({ children }) => <li>{references(children)}</li>,
-        td: ({ children }) => <td>{references(children)}</td>,
-      }}
-    >
-      {answer.answer}
-    </Markdown>
-  )
-  function link(text: string) {
-    return text.split(/(\[\d+\])/g).map((part, i) => {
-      const citation = /^\[(\d+)\]$/.exec(part)
-      const ref = citation && answer.citations[Number(citation[1]) - 1]
-      return ref ? (
-        <button className="cite-link" key={i} title={ref.title} onClick={() => open(ref.id, ref)}>
-          {part}
-        </button>
-      ) : (
-        part
-      )
-    })
-  }
-}
-
-function CopyAnswer({ text }: { text: string }) {
-  const [copied, set] = useState('')
-  return (
-    <button
-      className="icon"
-      title={copied || '复制回答'}
-      aria-label={copied || '复制回答'}
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text)
-          set('已复制')
-        } catch {
-          set('请手动复制')
-        }
-        setTimeout(() => set(''), 1800)
-      }}
-    >
-      {copied === '已复制' ? <Check size={14} /> : <Copy size={14} />}
-    </button>
-  )
-}
-
 export function ChatPage({
   chat,
   db,
   open,
   compare,
   settings,
+  save,
+  refresh,
 }: {
+  save: (r: Result) => void
+  refresh: () => Promise<void>
   chat: Chat
   db: Workspace
   open: Open
   compare: (issue: Issue) => void
   settings: () => void
 }) {
-  const [showRefs, show] = useState(false)
+  const { refs: showRefs, showRefs: show } = chat
+  const [fileView, preview] = useState<FileView>()
+  const [draft, saveDraft] = useState<number>()
+  const [jump, jumpButton] = useState(false)
   const log = useRef<HTMLDivElement>(null)
-  const pinned = useRef(true)
+  const pinned = useRef<'turn' | 'end' | 'manual'>('turn')
   const last = chat.turns.length - 1
   const answer = chat.turns[chat.active]?.result
   const references = (index: number) => {
     chat.focus(index)
     show(true)
   }
-  useEffect(() => {
-    pinned.current = true
-  }, [chat.turns.length, chat.id])
-  useEffect(() => {
-    if (log.current && pinned.current) log.current.scrollTop = log.current.scrollHeight
-  }, [chat.turns, chat.busy])
+  useLayoutEffect(() => {
+    const container = log.current
+    if (!container || !container.firstElementChild) return
+    pinned.current = 'turn'
+    function align() {
+      if (!container || pinned.current === 'manual') return
+      const latest = container.querySelector<HTMLElement>('.turns > .chat-turn:last-child')
+      if (!latest) return jumpButton(false)
+      const top =
+        latest.getBoundingClientRect().top -
+        container.getBoundingClientRect().top +
+        container.scrollTop
+      container.scrollTop = pinned.current === 'end' ? container.scrollHeight : top
+      jumpButton(container.scrollHeight - container.scrollTop - container.clientHeight > 72)
+    }
+    const observer = new ResizeObserver(align)
+    observer.observe(container.firstElementChild)
+    observer.observe(container)
+    align()
+    return () => observer.disconnect()
+  }, [chat.turns.length])
+  // Image decoding and a changed references column can scroll the document too.
+  // Only direct interaction should stop following the newest question.
+  const readHistory = () => {
+    pinned.current = 'manual'
+  }
   const notes = new Map(db.notes.map((n) => [n.id, n]))
   const conflicts = db.issues.filter((issue) => issue.kind === 'conflict')
   return (
     <div className={'chat-page' + (showRefs ? ' show-references' : '')}>
-      <section className="dialogue">
+      <section className={'dialogue' + (!chat.turns.length ? ' welcome' : '')}>
         <div
           className="chat-log"
           ref={log}
+          aria-label="问答正文"
+          tabIndex={chat.turns.length ? 0 : -1}
+          onWheel={readHistory}
+          onTouchMove={readHistory}
+          onPointerDown={readHistory}
+          onKeyDown={(e) => {
+            if (['PageDown', 'PageUp', 'ArrowUp', 'ArrowDown', 'Home', 'End', ' '].includes(e.key))
+              readHistory()
+          }}
           onScroll={(e) => {
             const { scrollTop, scrollHeight, clientHeight } = e.currentTarget
-            pinned.current = scrollHeight - scrollTop - clientHeight < 72
+            const bottom = scrollHeight - scrollTop - clientHeight < 72
+            if (pinned.current === 'manual' && scrollHeight - scrollTop - clientHeight < 2)
+              pinned.current = 'end'
+            jumpButton(!bottom)
           }}
         >
           <div className="turns">
@@ -430,19 +548,29 @@ export function ChatPage({
               <div className="chat-start">
                 <img src="/jarvis.svg" alt="" width="46" />
                 <h2>{chat.loading ? '正在加载会话…' : '想从知识库里了解什么？'}</h2>
-                {!chat.loading && (
-                  <button className="btn" onClick={() => chat.write('我的知识库里有哪些知识？')}>
-                    我的知识库里有哪些知识？
-                    <ArrowUpRight />
-                  </button>
-                )}
+                {!chat.loading && <p>从笔记找依据，或直接粘贴截图、拖入文件。</p>}
               </div>
             )}
             {chat.turns.map(({ question, result }, i) => {
               const pending = chat.busy && last === i
               const used = usedNumbers(result, pending)
               const stale = [...result.citations, ...(result.related || [])].some(
-                (c) => c.sha256 && c.sha256 !== notes.get(c.id)?.sha256,
+                (c) => !c.file && c.sha256 && c.sha256 !== notes.get(c.id)?.sha256,
+              )
+              const pictures = new Map(
+                result.citations.flatMap((ref, index) => {
+                  if (
+                    pending ||
+                    !used.has(index + 1) ||
+                    !ref.picture ||
+                    ref.sha256 !== notes.get(ref.id)?.sha256
+                  )
+                    return []
+                  const picture = notes.get(ref.picture.id)
+                  return picture?.status === 'source' && picture.sha256 === ref.picture.sha256
+                    ? [[picture.id, picture] as const]
+                    : []
+                }),
               )
               const source =
                 result.provider && result.model
@@ -471,10 +599,32 @@ export function ChatPage({
                           : '本地摘录'
               return (
                 <article className="chat-turn" key={i} onClick={() => chat.focus(i)}>
+                  {!!result.files?.length && (
+                    <div className="sent-files">
+                      {result.files.map((file) => (
+                        <FileButton
+                          key={file.id}
+                          file={file}
+                          picture={result.files!.length === 1 && result.mode !== 'extract'}
+                          preview={(file) => preview({ file })}
+                        />
+                      ))}
+                    </div>
+                  )}
                   <div className="question">{question}</div>
                   <div className="speaker">
                     <img alt="" width="24" src="/jarvis.svg" />
-                    Jarvis<small role={pending ? 'status' : undefined}>{label}</small>
+                    Jarvis
+                    <small role={pending ? 'status' : undefined}>
+                      {label}
+                      {!pending &&
+                        result.files?.some(isImage) &&
+                        (result.vision_attempted
+                          ? ' · 图片发送状态未确认'
+                          : result.vision
+                            ? ' · 已发送图片'
+                            : ' · 未向模型发送图片')}
+                    </small>
                   </div>
                   {result.warning && (
                     <div className="warn">
@@ -488,8 +638,34 @@ export function ChatPage({
                   )}
                   {stale && <div className="warn">有引用笔记已更改或移除，当前显示历史回答。</div>}
                   <div className={'response' + (pending ? ' generating' : '')}>
-                    {pending ? result.answer : <AnswerText answer={result} open={open} />}
+                    {pending ? (
+                      result.answer
+                    ) : (
+                      <AnswerText answer={result} open={open} preview={preview} />
+                    )}
                   </div>
+                  {pictures.size > 0 && (
+                    <div className="reference-photos">
+                      {Array.from(pictures.values()).map((note) => (
+                        <button key={note.id + note.sha256} onClick={() => open(note.id)}>
+                          <Thumbnail
+                            src={'notes/' + note.id + '/preview?expected=' + note.sha256}
+                            name={note.title}
+                          />
+                          <span className="file-info">
+                            <small>引用笔记的原图</small>
+                            <strong>{note.title}</strong>
+                          </span>
+                          <ArrowUpRight size={14} />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {!pending && result.citations.some((c) => c.truncated) && (
+                    <small className="cut-note">
+                      长附件仅采用相关节选。点引用编号查看对应原文。
+                    </small>
+                  )}
                   {!pending && i === last && result.mode === 'empty' && !!conflicts.length && (
                     <div className="warn">
                       全库有 {conflicts.length} 组冲突待核对，未必与本次提问有关。{' '}
@@ -501,21 +677,50 @@ export function ChatPage({
                     </div>
                   )}
                   <div className="turn-actions">
-                    {!pending && <CopyAnswer text={result.answer} />}
+                    {!pending && <CopyText text={result.answer} label="复制回答" />}
                     <button
                       className="textbtn"
-                      aria-pressed={chat.active === i}
+                      aria-pressed={showRefs && chat.active === i}
                       onClick={() => references(i)}
                     >
                       <Network size={14} />
                       {result.mode === 'overview'
                         ? '代表笔记'
                         : used.size
-                          ? used.size + (pending ? ' 篇匹配' : ' 篇引用')
+                          ? used.size +
+                            (result.files?.length ? ' 项依据' : pending ? ' 篇匹配' : ' 篇引用')
                           : '检索结果'}
                     </button>
-                    {!pending && i === last && (
-                      <button className="textbtn" onClick={() => chat.write(question)}>
+                    {!pending &&
+                      chat.persistent &&
+                      ['extract', 'model', 'general'].includes(result.mode) && (
+                        <button className="textbtn" onClick={() => saveDraft(i)}>
+                          <BookmarkPlus size={14} />
+                          存为建议
+                        </button>
+                      )}
+                    {!pending && !!result.files?.length && (
+                      <button
+                        className="textbtn"
+                        disabled={chat.busy}
+                        onClick={() => {
+                          chat.files.add(result.files || [])
+                          document.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus()
+                        }}
+                      >
+                        <CornerDownLeft size={14} />
+                        用附件追问
+                      </button>
+                    )}
+                    {!pending && i === last && !chat.draft && (
+                      <button
+                        className="textbtn"
+                        onClick={() => {
+                          chat.write(question)
+                          if (result.files?.length) chat.files.add(result.files)
+                        }}
+                      >
+                        <RotateCcw size={13} />
                         再次提问
                       </button>
                     )}
@@ -526,25 +731,98 @@ export function ChatPage({
           </div>
         </div>
         <div className="chat-bottom">
+          {jump && (
+            <button
+              className="jump-end"
+              aria-label="回到最新回答"
+              onClick={() => {
+                pinned.current = 'end'
+                if (log.current) log.current.scrollTop = log.current.scrollHeight
+              }}
+            >
+              <ArrowUp size={16} />
+            </button>
+          )}
           {chat.notice && (
             <div role="alert" className="warn">
               {chat.notice}
             </div>
           )}
-          <Composer chat={chat} settings={settings} submit={() => chat.send(false)} />
+          <Composer
+            db={db}
+            save={save}
+            chat={chat}
+            settings={settings}
+            submit={(approved) => chat.send(false, approved)}
+          />
+          {!chat.turns.length && !chat.loading && !chat.files.items.length && (
+            <div className="start-ideas">
+              <button
+                onClick={() => {
+                  chat.write('我的知识库里有哪些知识？')
+                  document.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus()
+                }}
+              >
+                <Network />
+                梳理我的知识库
+                <ArrowUpRight />
+              </button>
+              <button
+                onClick={() => {
+                  chat.write('请总结附件的要点，并列出需要核实的地方。')
+                  document.querySelector<HTMLInputElement>('.composer input[type=file]')?.click()
+                }}
+              >
+                <Paperclip />
+                总结一份文件
+                <ArrowUpRight />
+              </button>
+              <button
+                onClick={() => {
+                  chat.write('请把截图中的内容整理成表格。')
+                  document.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus()
+                }}
+              >
+                <Images />
+                从截图提取表格
+                <ArrowUpRight />
+              </button>
+            </div>
+          )}
           {!chat.persistent && <small>临时会话 · 仅在当前页面保留</small>}
         </div>
       </section>
       {showRefs && (
         <button className="ref-backdrop" aria-label="返回会话" onClick={() => show(false)} />
       )}
-      <References
-        answer={answer}
-        pending={chat.busy && chat.active === last}
-        db={db}
-        open={open}
-        close={() => show(false)}
-      />
+      {showRefs && (
+        <References
+          preview={preview}
+          answer={answer}
+          pending={chat.busy && chat.active === last}
+          db={db}
+          open={open}
+          close={() => show(false)}
+        />
+      )}
+      {fileView && (
+        <FilePreview
+          view={fileView}
+          close={() => preview(undefined)}
+          save={chat.persistent ? save : undefined}
+        />
+      )}
+      {draft !== undefined && chat.turns[draft] && (
+        <AnswerDraft
+          {...chat.turns[draft]}
+          close={() => saveDraft(undefined)}
+          saved={async (id) => {
+            saveDraft(undefined)
+            await refresh()
+            open(id)
+          }}
+        />
+      )}
     </div>
   )
 }
@@ -552,6 +830,7 @@ export function ChatPage({
 export function HistoryPage({ resume, chat }: { resume: (id: string) => void; chat: Chat }) {
   const [rows, list] = useState<Summary[]>()
   const [query, search] = useState('')
+  const [attachedOnly, filterFiles] = useState(false)
   const [edit, choose] = useState<{ row: Summary; remove: boolean }>()
   const [title, change] = useState('')
   const [error, fail] = useState('')
@@ -593,8 +872,12 @@ export function HistoryPage({ resume, chat }: { resume: (id: string) => void; ch
       wait(false)
     }
   }
-  const filtered = rows?.filter((row) =>
-    row.title.toLowerCase().includes(query.toLowerCase().trim()),
+  const needle = query.toLowerCase().trim()
+  const filtered = rows?.filter(
+    (row) =>
+      (!attachedOnly || row.attachments?.length) &&
+      (row.title.toLowerCase().includes(needle) ||
+        row.attachments?.some((file) => file.name.toLowerCase().includes(needle))),
   )
   const close = () => {
     if (!busy) {
@@ -610,11 +893,19 @@ export function HistoryPage({ resume, chat }: { resume: (id: string) => void; ch
             <Search />
             <input
               aria-label="筛选会话"
-              placeholder="搜索会话标题"
+              placeholder="搜索会话标题或附件名"
               value={query}
               onChange={(e) => search(e.target.value)}
             />
           </label>
+          <button
+            className="btn quiet"
+            aria-pressed={attachedOnly}
+            onClick={() => filterFiles(!attachedOnly)}
+          >
+            <Paperclip size={15} />
+            含附件
+          </button>
         </div>
         {!edit && error && (
           <div role="alert" className="warn">
@@ -645,7 +936,17 @@ export function HistoryPage({ resume, chat }: { resume: (id: string) => void; ch
           <div key={row.id} className="history-entry">
             <button onClick={() => resume(row.id)} disabled={chat.busy}>
               <MessageCircle />
-              <strong>{row.title}</strong>
+              <span className="thread-summary">
+                <strong>{row.title}</strong>
+                {!!row.attachments?.length && (
+                  <small title={row.attachments.map((file) => file.name).join('、')}>
+                    <Paperclip size={12} />
+                    {row.attachments.length} 份 ·{' '}
+                    {fileSize(row.attachments.reduce((sum, file) => sum + file.size, 0))} ·{' '}
+                    {row.attachments.map((file) => file.name).join('、')}
+                  </small>
+                )}
+              </span>
               <small>{row.count} 轮</small>
               <time>
                 {new Date(row.updated).toLocaleString('zh-CN', {
@@ -685,7 +986,9 @@ export function HistoryPage({ resume, chat }: { resume: (id: string) => void; ch
             >
               {edit.remove ? (
                 <p>
-                  确定删除「{edit.row.title}」的全部 {edit.row.count} 轮问答？删除后无法恢复。
+                  确定删除「{edit.row.title}」的全部 {edit.row.count}{' '}
+                  轮问答和会话附件？已另存到资料库的原件会保留。删除后无法恢复。
+                  {chat.dirty && chat.id === edit.row.id && '当前未发送的内容也会丢失。'}
                 </p>
               ) : (
                 <input

@@ -39,9 +39,11 @@ const shortcuts = [
 ] as const
 
 const clients = {
-  codex: '在终端运行 codex mcp get jarvis 查看配置。在 Codex 中新开对话，若工具未加载请重启客户端。',
+  codex:
+    '在终端运行 codex mcp get jarvis 查看配置。在 Codex 中新开对话，若工具未加载请重启客户端。',
   workbuddy: '在 WorkBuddy 的「插件 → MCP 服务器」中检查 jarvis 的连接状态，然后新开对话。',
-  'claude-code': '在终端运行 claude mcp get jarvis，重新打开 Claude Code 后输入 /mcp 查看工具状态。',
+  'claude-code':
+    '在终端运行 claude mcp get jarvis，重新打开 Claude Code 后输入 /mcp 查看工具状态。',
   'claude-desktop':
     '完全退出并重新打开 Claude Desktop，在「设置 → 开发者」中检查 jarvis，然后新开对话。',
 }
@@ -106,7 +108,14 @@ function CopyBlock({
           <span aria-live="polite">{notice || '复制'}</span>
         </button>
       </div>
-      <textarea readOnly aria-label={label} ref={input} value={value} rows={rows} spellCheck={false} />
+      <textarea
+        readOnly
+        aria-label={label}
+        ref={input}
+        value={value}
+        rows={rows}
+        spellCheck={false}
+      />
     </div>
   )
 }
@@ -133,14 +142,21 @@ function Intro({
       <h3>开始使用</h3>
       <ol className="gd-steps">
         <li>
-          <strong>收集资料</strong>拖入文件保留原件，或按 ⌘ / Ctrl + J 新建一条笔记。
+          <strong>收集资料</strong>拖到侧栏的导入区保存原件，或按 ⌘ / Ctrl + J 新建笔记。
         </li>
         <li>
-          <strong>检索与问答</strong>按 ⌘ / Ctrl + K 搜索，提问后可对照原文核实答案。
+          <strong>检索与问答</strong>按 ⌘ / Ctrl + K
+          搜索。聊天框里可以粘贴截图、拖入文件，或从资料库选取。附件默认只用于本轮，勾选「结合知识库」可一起查笔记。
         </li>
         <li>
-          <strong>整理知识</strong>先用「智能整理」处理明确的问题，再让 Codex 或 WorkBuddy
-          建立导航、按时段总结或重构全库。
+          <strong>图片与 HTML</strong>
+          使用本地摘录预览截图、表格、SVG 和 HTML。选支持看图的模型，试试「用 HTML
+          做一张行程卡」。发送前可核对外发内容，回答可查看源码或下载静态网页。
+        </li>
+        <li>
+          <strong>整理知识</strong>
+          有用的回答可先「存为建议」。在「智能整理」里批量识别图片、处理重复，再让 Codex 或
+          WorkBuddy 建立导航或按时段总结。
         </li>
       </ol>
       <div className="gd-shortcuts">

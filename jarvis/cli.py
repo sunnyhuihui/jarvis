@@ -89,6 +89,10 @@ def parser():
     mode = cmd.add_mutually_exclusive_group()
     mode.add_argument("--apply", action="store_true")
     mode.add_argument("--undo", metavar="BATCH")
+    cmd = commands.add_parser("inspect", help="只读检查冲突、近似内容和时效")
+    cmd.add_argument("--scope")
+    cmd.add_argument("--days", type=int, default=180)
+    embeddings(cmd)
     commands.add_parser("review", help="查看整理建议及文件告警")
     cmd = commands.add_parser("recall", help="搜索当前知识")
     embeddings(cmd)
@@ -299,6 +303,11 @@ def run(args):
         ids = {uid for key in keys for uid in data[key]}
         data["titles"] = {n["id"]: n["title"] for n in e.store.all() if n["id"] in ids}
         return data
+    if args.command == "inspect":
+        from . import inspection
+
+        index = SemanticIndex(args.embeddings) if args.embeddings else None
+        return inspection.scan(e, args.scope, args.days, index)
     if args.command == "govern":
         from . import governance
 
