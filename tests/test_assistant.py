@@ -37,6 +37,13 @@ def test_chinese_extract_is_verbatim_and_uses_active_notes_only():
     ]
 
 
+def test_question_about_a_named_subject_keeps_its_topic_and_constraints():
+    note = article(title="星空摄影", body="用广角镜头拍夜空，曝光时间设为 10 秒，ISO 适当调高。")
+    [citation] = ask([note], "星空摄影要用什么参数？")["citations"]
+    assert citation["excerpt"] == note["body"]
+    assert not ask([note], "海边人像要用什么参数？")["citations"]
+
+
 def test_english_mixed_and_long_paragraph():
     body = "x " * 350 + "Python 环境隔离建议使用 venv。" + "后续记录" * 120
     note = article(body=body)
