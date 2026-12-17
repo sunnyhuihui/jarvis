@@ -65,8 +65,7 @@
 .model-menu {
   display: flex;
   flex-direction: column;
-  position: absolute;
-  bottom: calc(100% + 10px);
+  position: fixed;
   left: 0;
   z-index: 12;
   background: white;
@@ -258,4 +257,12 @@
   .picker-spin {
     animation: none;
   }
+}
+.model-row .vision-badge {
+  color: #26715a;
+  background: #eaf6f0;
+  padding: 2px 6px;
+  font-size: 11px;
+  border-radius: 5px;
+  white-space: nowrap;
 }

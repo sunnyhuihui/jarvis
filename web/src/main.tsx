@@ -1,4 +1,13 @@
-import { useEffect, useRef, useState, useMemo, useCallback, type DragEvent } from 'react'
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  useMemo,
+  useCallback,
+  type DragEvent,
+} from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   Archive,
@@ -23,6 +32,7 @@ import {
   MessageCirclePlus,
   Network,
   PanelLeft,
+  PanelRight,
   Plus,
   Search,
   Settings2,
@@ -61,12 +71,19 @@ import { Timeline } from './Timeline'
 import { ImportPanel, importDefaults } from './Import'
 import { Guide } from './Guide'
 import { Tasks } from './Tasks'
-import { Governance } from './Governance'
 import { Agents } from './Agents'
 import { Daily, Profile } from './Memory'
 import { LongTerm } from './LongTerm'
 import { ChatPage, Composer, HistoryPage } from './Chat'
 import { useChat } from './useChat'
+
+const Governance = lazy(() =>
+  import('./Governance')
+    .then(({ Governance }) => ({ default: Governance }))
+    .catch(() => ({
+      default: () => <div className="empty">未能加载智能整理。请保存编辑后刷新页面。</div>,
+    })),
+)
 
 const pages = {
   graph: ['知识图谱', Network],
@@ -93,6 +110,7 @@ type Modal =
   | { type: 'settings' | 'help' | 'upload' }
   | { type: 'compare'; issue: Issue }
 type FileItem = { name: string; status: string; id?: string; error?: boolean }
+type ChatTarget = { id?: string; draft?: string }
 
 function App() {
   const [db, setDB] = useState<Workspace>()
@@ -100,6 +118,7 @@ function App() {
   const [page, go] = useState<Page>(pageFromLocation)
   const [modal, set] = useState<Modal | undefined>(guideFromLocation)
   const chat = useChat(!!db && !db.demo && !db.readOnly, modal?.type === 'guide')
+  const [nextChat, promptSwitch] = useState<ChatTarget>()
   useEffect(() => {
     const uid = location.hash.match(/^#chat\/([a-f0-9]{32})$/)?.[1]
     if (uid) chat.restore(uid)
@@ -114,8 +133,13 @@ function App() {
       const next = pageFromLocation()
       if (next === 'chat') {
         const uid = location.hash.split('/')[1]
-        if (uid && uid !== chat.id) chat.restore(uid)
-        if (!uid && chat.id) chat.reset()
+        if (uid !== chat.id) {
+          if (chat.dirty || chat.busy || chat.loading) {
+            window.history.replaceState(null, '', '#chat' + (chat.id ? '/' + chat.id : ''))
+            if (chat.dirty) promptSwitch({ id: uid })
+          } else if (uid) chat.restore(uid)
+          else chat.reset()
+        }
       }
       go(next)
       locate(undefined)
@@ -124,7 +148,7 @@ function App() {
     }
     window.addEventListener('hashchange', change)
     return () => window.removeEventListener('hashchange', change)
-  }, [chat.id])
+  }, [chat.id, chat.dirty, chat.busy, chat.loading])
   function pageFromLocation(): Page {
     const view = location.hash.slice(1)
     if (/^chat\/[a-f0-9]{32}$/.test(view)) return 'chat'
@@ -139,7 +163,7 @@ function App() {
   const [toast, tell] = useState('')
   const [full, focus] = useState(false)
   const [menu, toggle] = useState(false)
-  const [drag, highlight] = useState(false)
+  const [drag, highlight] = useState<'' | 'chat' | 'import'>('')
   const [options, chooseOptions] = useState(importDefaults)
   const [uploads, files] = useState<FileItem[]>([])
   const [taskScope, targetTasks] = useState('')
@@ -147,7 +171,7 @@ function App() {
   const [busy, setBusy] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const token = useRef(0)
-  const open: Open = (id, anchor) => set({ type: 'reader', id, anchor })
+  const open = useCallback<Open>((id, anchor) => set({ type: 'reader', id, anchor }), [])
   const close = () => {
     if (guideFromLocation()) window.history.replaceState(null, '', '#' + page)
     set(undefined)
@@ -193,6 +217,7 @@ function App() {
   }, [db, error, refresh])
   useEffect(() => {
     function handle(e: KeyboardEvent) {
+      if (document.querySelector('dialog[open]')) return
       if (e.key === 'Escape' && !modal) {
         focus(false)
         toggle(false)
@@ -264,7 +289,11 @@ function App() {
   function navigate(id: Page) {
     locate(undefined)
     go(id)
-    window.history.replaceState(null, '', '#' + id + (id === 'chat' && chat.id ? '/' + chat.id : ''))
+    window.history.replaceState(
+      null,
+      '',
+      '#' + id + (id === 'chat' && chat.id ? '/' + chat.id : ''),
+    )
     focus(false)
     toggle(false)
     close()
@@ -313,11 +342,21 @@ function App() {
     await refresh()
     setBusy(false)
   }
+  function dropTarget(e: DragEvent) {
+    if (modal || document.querySelector('dialog[open]'))
+      return modal?.type === 'upload' ? 'import' : ''
+    const target = e.target as Element
+    if ((page === 'chat' && !target.closest('.drop-card')) || target.closest('.composer'))
+      return chat.busy || chat.loading || error ? '' : 'chat'
+    return readonly ? '' : 'import'
+  }
   function onDrop(e: DragEvent) {
+    if (!e.dataTransfer.types.includes('Files')) return
     e.preventDefault()
-    highlight(false)
-    if (modal && modal.type !== 'upload') return
-    upload([...e.dataTransfer.files])
+    highlight('')
+    const target = dropTarget(e)
+    if (target === 'chat') chat.files.add([...e.dataTransfer.files])
+    if (target === 'import') upload([...e.dataTransfer.files])
   }
   function after(message: string, id?: string) {
     refresh()
@@ -331,7 +370,8 @@ function App() {
       const result = await api<{ mode: string; warning: string }>('analyze', {})
       await refresh()
       tell(
-        result.warning || (result.mode === 'model' ? '已完成本机模型核对' : '没有需要模型核对的候选句'),
+        result.warning ||
+          (result.mode === 'model' ? '已完成本机模型核对' : '没有需要模型核对的候选句'),
       )
     } catch (e) {
       tell(err(e))
@@ -345,32 +385,54 @@ function App() {
   }
   const create = () => set({ type: 'editor' })
   const settings = () => set({ type: 'guide', initial: 'model' })
-  function begin(draft = '', send = false) {
+  const saved = (r: Result) =>
+    after(
+      r.warning || (r.action === 'duplicate' ? '资料库已有这份原件' : '已存到资料库'),
+      r.note.id,
+    )
+  function switchChat(target: ChatTarget = {}, discard = false) {
     if (chat.busy || chat.loading) return
+    if (target.id && target.id === chat.id) return navigate('chat')
+    if (chat.dirty && !discard) {
+      close()
+      promptSwitch(target)
+      return
+    }
+    promptSwitch(undefined)
     navigate('chat')
-    window.history.replaceState(null, '', '#chat')
-    if (send) chat.send(true)
-    else chat.reset(draft)
-  }
-  function resume(id: string) {
-    navigate('chat')
-    window.history.replaceState(null, '', '#chat/' + id)
-    chat.restore(id)
+    window.history.replaceState(null, '', '#chat' + (target.id ? '/' + target.id : ''))
+    if (target.id) chat.restore(target.id)
+    else chat.reset(target.draft)
   }
   const mobileMenu = menu ? ' show-nav' : ''
+  const refsOpen = chat.refs
   return (
     <div
       className={'app' + (full ? ' focus' : '') + mobileMenu}
+      data-unsaved={chat.dirty || undefined}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes('Files')) {
           e.preventDefault()
-          if (!modal && !readonly) highlight(true)
+          highlight(dropTarget(e))
         }
       }}
       onDragLeave={(e) => {
-        if (!e.relatedTarget) highlight(false)
+        if (!e.relatedTarget) highlight('')
       }}
       onDrop={onDrop}
+      onPaste={(e) => {
+        if (
+          page === 'chat' &&
+          !modal &&
+          !chat.busy &&
+          !chat.loading &&
+          !document.querySelector('dialog[open]') &&
+          e.clipboardData.files.length
+        ) {
+          e.preventDefault()
+          chat.files.add(Array.from(e.clipboardData.files))
+        }
+      }}
     >
       {menu && <button className="scrim" aria-label="关闭侧边栏" onClick={() => toggle(false)} />}
       <aside>
@@ -449,15 +511,20 @@ function App() {
             <small>
               <i className={error ? 'offline' : ''} />
               {error ? '已断开' : readOnly ? '本地只读' : db.demo ? '退出后清空' : '本地存储'}
+              <span className="native-version">· v{db.version}</span>
             </small>
           </div>
-          <button title="知识库设置" className="icon push" onClick={() => set({ type: 'settings' })}>
+          <button
+            title="知识库设置"
+            className="icon push"
+            onClick={() => set({ type: 'settings' })}
+          >
             <Settings2 />
           </button>
         </div>
       </aside>
       <main>
-        <header className="top">
+        <header className="top" data-page={page}>
           <button className="icon mobile" aria-label="菜单" onClick={() => toggle(true)}>
             <Menu />
           </button>
@@ -498,13 +565,33 @@ function App() {
             )}
           </span>
           <div className="push actions">
-            <button className="icon mobile" aria-label="搜索" onClick={() => set({ type: 'search' })}>
+            <button
+              className="icon mobile"
+              aria-label="搜索"
+              onClick={() => set({ type: 'search' })}
+            >
               <Search />
             </button>
             {page === 'chat' || page === 'chats' ? (
               <>
+                {page === 'chat' && !!chat.turns.length && (
+                  <button
+                    className="icon ref-toggle"
+                    title={refsOpen ? '收起回答依据' : '显示回答依据'}
+                    aria-label="回答依据"
+                    aria-pressed={refsOpen}
+                    onClick={() => chat.showRefs(!refsOpen)}
+                  >
+                    <PanelRight size={17} />
+                  </button>
+                )}
                 {page === 'chat' && chat.persistent && (
-                  <button className="btn" aria-label="历史会话" onClick={() => navigate('chats')}>
+                  <button
+                    className="btn quiet"
+                    title="历史会话"
+                    aria-label="历史会话"
+                    onClick={() => navigate('chats')}
+                  >
                     <History />
                     <span>历史会话</span>
                   </button>
@@ -513,7 +600,7 @@ function App() {
                   className="btn primary"
                   aria-label="新会话"
                   disabled={chat.busy || chat.loading}
-                  onClick={() => begin()}
+                  onClick={() => switchChat()}
                 >
                   <MessageCirclePlus />
                   <span>新会话</span>
@@ -521,7 +608,12 @@ function App() {
               </>
             ) : !readOnly ? (
               <>
-                <button className="btn" aria-label="导入文件" disabled={!!error} onClick={startUpload}>
+                <button
+                  className="btn"
+                  aria-label="导入文件"
+                  disabled={!!error}
+                  onClick={startUpload}
+                >
                   <Upload />
                   <span>导入</span>
                 </button>
@@ -574,13 +666,19 @@ function App() {
                     <button className="btn" onClick={startUpload}>
                       导入资料
                     </button>
-                    <button className="btn primary" onClick={count ? () => navigate('review') : create}>
+                    <button
+                      className="btn primary"
+                      onClick={count ? () => navigate('review') : create}
+                    >
                       {count ? '查看智能整理' : '新建笔记'}
                     </button>
                   </div>
                 )}
                 {!error && (
-                  <button className="textbtn" onClick={() => set({ type: 'guide', initial: 'connect' })}>
+                  <button
+                    className="textbtn"
+                    onClick={() => set({ type: 'guide', initial: 'connect' })}
+                  >
                     <Bot size={16} />
                     {db.connectionsEnabled ? '连接助手' : '查看助手接入说明'}
                   </button>
@@ -590,13 +688,15 @@ function App() {
           ) : page === 'chat' ? (
             <ChatPage
               db={db}
+              save={saved}
+              refresh={refresh}
               chat={chat}
               open={open}
               settings={settings}
               compare={(issue) => set({ type: 'compare', issue })}
             />
           ) : page === 'chats' ? (
-            <HistoryPage chat={chat} resume={resume} />
+            <HistoryPage chat={chat} resume={(id) => switchChat({ id })} />
           ) : page === 'timeline' ? (
             <Timeline db={db} open={open} />
           ) : page === 'memory' ? (
@@ -624,26 +724,41 @@ function App() {
               review={() => navigate('review')}
             />
           ) : page === 'review' ? (
-            <Governance
-              db={db}
-              refresh={refresh}
-              open={open}
-              compare={(issue) => set({ type: 'compare', issue })}
-              check={checkWithModel}
-              analyzing={analyzing}
-              scope={taskScope}
-              choose={targetTasks}
-              setup={() => navigate('tasks')}
-            />
+            <Suspense
+              fallback={
+                <div className="empty" role="status">
+                  正在打开智能整理…
+                </div>
+              }
+            >
+              <Governance
+                db={db}
+                refresh={refresh}
+                open={open}
+                compare={(issue) => set({ type: 'compare', issue })}
+                check={checkWithModel}
+                analyzing={analyzing}
+                scope={taskScope}
+                choose={targetTasks}
+                setup={() => navigate('tasks')}
+              />
+            </Suspense>
           ) : (
             <Library key={page} notes={listing} open={open} archive={page === 'archive'} />
           )}
           {page === 'graph' && !!live.length && (
             <Composer
               graph
+              db={db}
+              save={saved}
               chat={chat}
               settings={settings}
-              submit={() => begin('', true)}
+              submit={(approved) => {
+                navigate('chat')
+                const start = !chat.files.items.some((file) => file.reused)
+                if (start) window.history.replaceState(null, '', '#chat')
+                chat.send(start, approved)
+              }}
               history={chat.persistent ? () => navigate('chats') : undefined}
             />
           )}
@@ -657,7 +772,8 @@ function App() {
       {drag && (
         <div className="drag">
           <CloudUpload size={38} />
-          松开即可导入资料
+          {drag === 'chat' ? '松开以添加到本次提问' : '松开即可导入资料'}
+          {drag === 'chat' && <small>附件仅留在会话中</small>}
         </div>
       )}
       <input
@@ -723,6 +839,14 @@ function App() {
           open={open}
           after={after}
           edit={(note) => set({ type: 'editor', note })}
+          askSource={
+            chat.busy || chat.loading
+              ? undefined
+              : (source) => {
+                  navigate('chat')
+                  chat.files.add([source])
+                }
+          }
           derive={(source) => set({ type: 'editor', source })}
         />
       )}
@@ -738,7 +862,27 @@ function App() {
         />
       )}
       {modal?.type === 'search' && (
-        <Lookup db={db} ask={(q) => begin(q)} open={open} close={close} />
+        <Lookup db={db} ask={(draft) => switchChat({ draft })} open={open} close={close} />
+      )}
+      {nextChat && (
+        <Dialog title="放弃未发送的内容？" close={() => promptSwitch(undefined)}>
+          <p>切换会话会清空当前草稿和待发送的附件。已保存的历史会话与资料库不受影响。</p>
+          <footer>
+            <button
+              className="btn"
+              data-focus
+              onClick={() => {
+                promptSwitch(undefined)
+                navigate('chat')
+              }}
+            >
+              继续编辑
+            </button>
+            <button className="btn primary" onClick={() => switchChat(nextChat, true)}>
+              放弃并切换
+            </button>
+          </footer>
+        </Dialog>
       )}
       {modal?.type === 'compare' && (
         <Compare db={db} issue={modal.issue} after={after} close={close} open={open} />
@@ -845,7 +989,11 @@ function Library({ notes, open, archive }: { notes: Note[]; open: Open; archive:
         <div className="list-tools">
           <label>
             <ListFilter />
-            <input value={q} onChange={(e) => type(e.target.value)} placeholder="筛选标题、标签或摘要" />
+            <input
+              value={q}
+              onChange={(e) => type(e.target.value)}
+              placeholder="筛选标题、标签或摘要"
+            />
           </label>
           <select aria-label="排序" value={sort} onChange={(e) => order(e.target.value)}>
             <option value="modified">最近更新</option>

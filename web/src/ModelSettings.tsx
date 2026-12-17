@@ -148,7 +148,8 @@ function ModelForm({
     >
       <h2>问答模型</h2>
       <p>
-        先检索当前知识库。没有直接依据时，所选模型可以给出通用回答。在提问框的模型菜单里可开启「仅依据笔记回答」。
+        普通提问先检索当前知识库。没有直接依据时，可由模型通用回答，也可在模型菜单开启「仅依据笔记回答」。
+        添加附件后默认只使用本轮附件，勾选「结合知识库」才会增加笔记摘录。发给外部模型前可逐项预览。
       </p>
       {readOnly && (
         <div className="gd-hint">当前仅可查看。请在可写的个人知识库中配置和测试模型。</div>
@@ -233,8 +234,8 @@ function ModelForm({
             onChange={(e) => enable(e.target.checked)}
           />
           <span>
-            启用云端问答，允许将问题和最多 3 段相关摘录（每段最多 280 字）发送给 DeepSeek。按 API
-            用量计费。
+            启用云端问答，允许将问题和最多 3 段笔记摘录（每段最多 280 字）发送给
+            DeepSeek。另行确认的附件只发送文字。按 API 用量计费。
           </span>
         </label>
       </fieldset>
@@ -315,6 +316,7 @@ type Client = {
   can_prompt?: boolean | null
   independent?: boolean
   models: string[]
+  vision?: string[]
   labels?: Record<string, string>
   efforts?: Record<string, string[]>
   defaults?: Record<string, string>
@@ -390,8 +392,9 @@ function ClientSettings() {
     <div className="ms-clients" ref={section}>
       <h3>使用本机客户端账号</h3>
       <p>
-        先检测登录状态，授权后可在提问框旁选模型。所选客户端将收到本次问题和最多 3
-        段摘录，使用对应账号的额度。
+        先检测登录状态，授权后可在提问框旁选模型。所选客户端会收到本次问题和最多 3
+        段笔记摘录，使用对应账号的额度。支持图片输入时可选择发送压缩图片。WorkBuddy
+        标注「可传图」时，识别能力取决于具体模型。
       </p>
       {(['codex', 'workbuddy'] as const).map((id) => {
         const client = clients[id]

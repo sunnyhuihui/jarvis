@@ -29,6 +29,8 @@ import {
   type Workspace,
 } from './shared'
 import './governance.css'
+import { MediaQueue, type MediaStats } from './MediaQueue'
+import { Inspection } from './Inspection'
 
 const rules = {
   extract: ['资料摘录', '提取原句并标明出处', ScanText],
@@ -48,6 +50,8 @@ const labels: Record<string, string> = {
   due: '到期复核',
   check: '待核实',
   source: '核对资料',
+  recognize: '图片待识别',
+  image: '保留原图',
   revise: '修订正文',
   redundant: '已一致',
   guide: '知识导航',
@@ -55,6 +59,9 @@ const labels: Record<string, string> = {
   merge: '归并参考',
   approve: '批量确认',
   dismiss: '批量归档',
+  combine: '合并正文',
+  supersede: '归档旧版',
+  distinct: '分别保留',
   ...Object.fromEntries(ruleNames.map((k) => [k, rules[k][0]])),
 }
 type Row = {
@@ -78,6 +85,7 @@ type Batch = {
   items: Pick<Row, 'id' | 'kind'>[]
 }
 type Report = {
+  media: MediaStats
   token: string
   score: number | null
   carried: number
@@ -225,6 +233,7 @@ type Confirm = { label: string; detail: string; execute: () => void }
 const views = {
   automatic: '默认建议',
   review: '需要你确认',
+  inspect: '深度检查',
   organized: '整理成果',
   history: '操作记录',
 }
@@ -311,7 +320,7 @@ function WorkspaceHealth({ db, scope, setup, open, compare, refresh, check, anal
   if (!data) return error || <p role="status">正在本机检查知识库…</p>
   const locked = db.readOnly || busy || !!failure || !!data.warnings.length
   const count = data.automatic.filter((x) => enabled.includes(x.kind as Rule)).length
-  const rows = view === 'history' ? [] : data[view]
+  const rows = view === 'history' || view === 'inspect' ? [] : data[view]
   const activeRows = rows.filter((x) => !filter || x.kind === filter)
   const picks = activeRows.filter((x) => selected.includes(x.id))
   const spec = { token: data.token, scope: scope || undefined }
@@ -373,6 +382,25 @@ function WorkspaceHealth({ db, scope, setup, open, compare, refresh, check, anal
   function toggle(id: string) {
     select((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
   }
+  function verify(n: Note) {
+    ask({
+      label: '确认仍有效',
+      detail:
+        '已核实《' + n.title + '》仍适用？确认后将从今天重新计算复核时间，并清除原指定复核日。',
+      execute: async () => {
+        ask(undefined)
+        wait(true)
+        try {
+          await api('notes/' + n.id + '/memory', { action: 'verify', expected: n.sha256 }, 'PATCH')
+          await refresh()
+        } catch (e) {
+          fail(err(e))
+        } finally {
+          wait(false)
+        }
+      },
+    })
+  }
   return (
     <>
       <section className="gov-overview">
@@ -402,7 +430,7 @@ function WorkspaceHealth({ db, scope, setup, open, compare, refresh, check, anal
         {(
           [
             ['memory', '记忆可用', '当前可用于问答的记忆 / 纳入检查的正式记忆'],
-            ['sources', '资料已整理', '已提取原句或已提炼笔记的资料 / 原始资料'],
+            ['sources', '资料已整理', '已摘录、已提炼笔记或明确仅保留原图的资料 / 原始资料'],
             ['citations', '引用可用', '原文当前可用且依据未变 / 已确认的整理稿'],
             ['automation', '可自动处理', '一键治理可直接处理的记录 / 全部待处理记录'],
           ] as const
@@ -421,6 +449,16 @@ function WorkspaceHealth({ db, scope, setup, open, compare, refresh, check, anal
           )
         })}
       </div>
+      <MediaQueue
+        open={open}
+        stats={data.media}
+        enabled={db.media.ocr}
+        locked={locked}
+        refresh={refresh}
+        notes={data.review.flatMap((item) =>
+          item.kind === 'recognize' && index.has(item.id) ? [index.get(item.id)!] : [],
+        )}
+      />
       {error}
       {data.warnings.map((w) => (
         <div className="warn" key={w}>
@@ -436,8 +474,8 @@ function WorkspaceHealth({ db, scope, setup, open, compare, refresh, check, anal
       )}
       <div className="gov-tabs">
         {(Object.keys(views) as View[]).map((k) => (
-          <button key={k} aria-pressed={view === k} onClick={() => tab(k)}>
-            {views[k]} <span>{data[k].length}</span>
+          <button key={k} disabled={busy} aria-pressed={view === k} onClick={() => tab(k)}>
+            {views[k]} {k === 'inspect' ? <ScanText size={15} /> : <span>{data[k].length}</span>}
           </button>
         ))}
         <button
@@ -519,7 +557,18 @@ function WorkspaceHealth({ db, scope, setup, open, compare, refresh, check, anal
           {!picks.length && <small>冲突、个人陈述与正文改写需单独核对。</small>}
         </div>
       )}
-      {view === 'history' ? (
+      {view === 'inspect' ? (
+        <Inspection
+          db={db}
+          scope={scope}
+          index={index}
+          open={open}
+          compare={compare}
+          verify={verify}
+          locked={locked}
+          retry={retry}
+        />
+      ) : view === 'history' ? (
         <History data={data.history} index={index} open={open} undo={undo} locked={locked} />
       ) : (
         <>
@@ -614,32 +663,7 @@ function WorkspaceHealth({ db, scope, setup, open, compare, refresh, check, anal
                   </button>
                 )}
                 {row.kind === 'due' && !db.readOnly && (
-                  <button
-                    className="btn"
-                    disabled={locked}
-                    onClick={() =>
-                      ask({
-                        label: '确认仍有效',
-                        detail: '重新核实《' + n.title + '》，更新复核日期并恢复有效期。',
-                        execute: async () => {
-                          ask(undefined)
-                          wait(true)
-                          try {
-                            await api(
-                              'notes/' + n.id + '/memory',
-                              { action: 'verify', expected: n.sha256 },
-                              'PATCH',
-                            )
-                            await refresh()
-                          } catch (e) {
-                            fail(err(e))
-                          } finally {
-                            wait(false)
-                          }
-                        },
-                      })
-                    }
-                  >
+                  <button className="btn" disabled={locked} onClick={() => verify(n)}>
                     仍有效
                   </button>
                 )}

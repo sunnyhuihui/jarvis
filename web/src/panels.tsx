@@ -1,4 +1,7 @@
 import { useState, useEffect, useRef, type FormEvent } from 'react'
+import { SourceImage } from './SourceImage'
+import { CodeBlock } from './CodeBlock'
+import { staticLanguage } from './answerMarkup'
 import { Evidence } from './Passages'
 import Markdown from './Markdown'
 import {
@@ -30,6 +33,7 @@ import {
   cats,
   type Cat,
   type Full,
+  type InspectionPair,
   type Issue,
   type Note,
   type Workspace,
@@ -76,7 +80,13 @@ export function Editor(props: EditorProps) {
       })
       .catch((error) => {
         if (!ignore)
-          prepare({ body: '', tags: source.tags, mode: 'extract', excerpts: [], warning: err(error) })
+          prepare({
+            body: '',
+            tags: source.tags,
+            mode: 'extract',
+            excerpts: [],
+            warning: err(error),
+          })
       })
     return () => {
       ignore = true
@@ -148,7 +158,8 @@ function EditorForm({
     if (!area.current || !target) return
     const start = area.current.selectionStart,
       end = area.current.selectionEnd
-    const link = '[[' + target.path.split('/').pop()!.replace(/\.md$/, '') + '|' + target.title + ']]'
+    const link =
+      '[[' + target.path.split('/').pop()!.replace(/\.md$/, '') + '|' + target.title + ']]'
     write(body.slice(0, start) + link + body.slice(end))
     requestAnimationFrame(() => {
       area.current?.focus()
@@ -196,7 +207,11 @@ function EditorForm({
     }
   }
   return (
-    <Dialog title={note ? '编辑笔记' : source ? '提炼笔记' : '新建笔记'} close={cancel} classes="editor">
+    <Dialog
+      title={note ? '编辑笔记' : source ? '提炼笔记' : '新建笔记'}
+      close={cancel}
+      classes="editor"
+    >
       <form
         onSubmit={save}
         onKeyDown={(e) => {
@@ -348,8 +363,16 @@ function EditorForm({
   )
 }
 
+function sourcePreview(note?: Full) {
+  if (note?.type === 'source' && note.filename && !note.recognition)
+    return staticLanguage(note.filename, note.body.length)
+}
+
 export function Body({ note, db, open }: { note: Full; db: Workspace; open: Open }) {
-  if (note.type === 'source' || note.body.length > 80000) return <pre className="plain">{note.body}</pre>
+  const language = sourcePreview(note)
+  if (language) return <CodeBlock key={note.sha256} code={note.body} language={language} />
+  if (note.type === 'source' || note.body.length > 80000)
+    return <pre className="plain">{note.body}</pre>
   const normalize = (s: string) => s.normalize().trim().toLowerCase()
   const targets = new Map<string, Note | null>()
   for (const n of db.notes.filter(active)) {
@@ -482,7 +505,9 @@ export function Reader({
   after,
   edit,
   derive,
+  askSource,
 }: Panel & {
+  askSource?: (source: Full) => void
   anchor?: Anchor
   graph: Open
   id: string
@@ -507,6 +532,7 @@ export function Reader({
   }, [endpoint])
   const source = note?.type === 'source',
     archived = note?.status === 'archived'
+  const preview = sourcePreview(note)
   const related = db.edges.filter((e) => e.source === id || e.target === id)
   const index = new Map(db.notes.map((n) => [n.id, n]))
   const references = (note?.sources || []).flatMap((ref) => {
@@ -635,6 +661,8 @@ export function Reader({
               <div className="ip-source">
                 {
                   {
+                    image: '已选择仅保留原图 · 可随时补写图注或识别文字',
+                    caption: '手写图注 · 请对照原图核实',
                     voice: '本机语音转写 · 时间为近似位置，请核对录音',
                     ocr: '本机 OCR · 请对照原图核实',
                     'pdf-ocr': 'PDF 含本机 OCR 文字 · 请核对扫描页',
@@ -644,28 +672,31 @@ export function Reader({
                 }
               </div>
             )}
-            {source &&
-              !archived &&
-              !db.readOnly &&
-              db.media.ocr &&
-              !history &&
-              note.body.includes('仅存储原件，未识别图片内容') && (
-                <button
-                  className="btn"
-                  disabled={pending || stale}
-                  onClick={() =>
-                    act(async () => {
-                      const result = await api<Result>(endpoint + '/recognize', {
-                        expected: note.sha256,
-                      })
+            {source && !history && !archived && note.attachment && note.filename && (
+              <>
+                {/\.(png|jpe?g|webp|gif|tiff?)$/i.test(note.filename) && (
+                  <SourceImage
+                    key={note.sha256}
+                    note={note}
+                    ocr={db.media.ocr}
+                    editable={!db.readOnly && !pending && !stale}
+                    saved={(result) => {
                       set(result.note)
-                      after(result.warning || '已识别图片并保留原件', id)
-                    })
-                  }
+                      after(result.warning || '已保存图片资料并保留原件', id)
+                    }}
+                  />
+                )}
+                <button
+                  className="textbtn"
+                  disabled={pending || stale || !askSource}
+                  onClick={() => askSource?.(note)}
                 >
-                  {pending ? '识别中…' : '识别图片文字'}
+                  <Sparkles size={15} />
+                  用这份资料提问
+                  <ArrowUpRight size={14} />
                 </button>
-              )}
+              </>
+            )}
             {note.duplicate_of && (
               <button className="textbtn" onClick={() => open(note.duplicate_of!)}>
                 已折叠的副本 · 查看保留项 <ArrowUpRight />
@@ -678,7 +709,7 @@ export function Reader({
               note.filed && <p>治理中心已收纳此参考。未经核实，不参与个人记忆与问答。</p>
             )}
             {!!note.extracts?.length && !history && (
-              <details className="organization-card" open>
+              <details className="organization-card" open={!preview}>
                 <summary>本机提取 · {note.extracts.length} 条原句</summary>
                 <ul>
                   {note.extracts.map((text, i) => (
@@ -745,8 +776,8 @@ export function Reader({
                       </p>
                     ) : proposal === 'classify' && target ? (
                       <p>
-                        将《{target.title}》从「{categories[target.category].label}」调整为「{nextCategory}」。
-                        正文保持不变。下方是调整理由。
+                        将《{target.title}》从「{categories[target.category].label}」调整为「
+                        {nextCategory}」。 正文保持不变。下方是调整理由。
                       </p>
                     ) : proposal === 'revise' ? (
                       <p>将替换《{target?.title}》的完整正文，原文可在版本历史中恢复。</p>
@@ -760,13 +791,14 @@ export function Reader({
                     <span key={t}>#{t}</span>
                   ))}
                 </div>
-                {note.summary && <blockquote>{note.summary}</blockquote>}
+                {note.summary && !preview && <blockquote>{note.summary}</blockquote>}
                 {proposal === 'revise' ? (
                   <div className="columns revision-preview">
                     <div>
                       <strong>当前正文</strong>
                       <pre className="plain">
-                        {original?.body ?? (sourceError || (target ? '正在加载原文…' : '原文不可用'))}
+                        {original?.body ??
+                          (sourceError || (target ? '正在加载原文…' : '原文不可用'))}
                       </pre>
                     </div>
                     <div>
@@ -926,10 +958,18 @@ export function Reader({
             ) : inPlace && confirmation === note.sha256 ? (
               <>
                 <small>确认修改原笔记？旧版本将保留在版本历史中。</small>
-                <button className="btn primary" disabled={blocked} onClick={() => applyProposal(note)}>
+                <button
+                  className="btn primary"
+                  disabled={blocked}
+                  onClick={() => applyProposal(note)}
+                >
                   {proposal === 'revise' ? '确认替换正文' : '确认修改分类'}
                 </button>
-                <button className="btn" disabled={pending} onClick={() => confirmProposal(undefined)}>
+                <button
+                  className="btn"
+                  disabled={pending}
+                  onClick={() => confirmProposal(undefined)}
+                >
                   取消
                 </button>
               </>
@@ -954,7 +994,9 @@ export function Reader({
                 <button
                   className="icon"
                   title="历史版本"
-                  onClick={() => act(async () => versions(await api<Full[]>(endpoint + '/history')))}
+                  onClick={() =>
+                    act(async () => versions(await api<Full[]>(endpoint + '/history')))
+                  }
                 >
                   <History />
                 </button>
@@ -1029,20 +1071,49 @@ export function Reader({
   )
 }
 
+function ComparedText({ body, quote }: { body: string; quote?: string }) {
+  const mark = useRef<HTMLElement>(null)
+  const start = quote ? body.indexOf(quote) : -1
+  useEffect(() => {
+    const el = mark.current
+    if (el?.parentElement) el.parentElement.scrollTop = Math.max(0, el.offsetTop - 24)
+  }, [quote])
+  if (!quote || start < 0)
+    return (
+      <>
+        {quote && <div className="warn">{quote}</div>}
+        <pre className="plain">{body}</pre>
+      </>
+    )
+  return (
+    <pre className="plain">
+      {body.slice(0, start)}
+      <mark ref={mark}>{quote}</mark>
+      {body.slice(start + quote.length)}
+    </pre>
+  )
+}
+
 export function Compare({ db, issue, after, close, open }: Panel & { issue: Issue; after: After }) {
   const [items, load] = useState<Full[]>()
+  const [pair, review] = useState<InspectionPair | undefined>(issue.inspection)
+  const [draft, edit] = useState<{ main: number; title: string; body: string }>()
+  const [retain, confirm] = useState<number>()
+  const [discard, askDiscard] = useState(false)
   const [versions] = useState(() =>
     [issue.left, issue.right].map((id) => db.notes.find((n) => n.id === id)?.sha256),
   )
   const stale =
-    !db.issues.some(
-      (p) =>
-        p.left === issue.left &&
-        p.right === issue.right &&
-        p.reason === issue.reason &&
-        p.left_quote === issue.left_quote &&
-        p.right_quote === issue.right_quote,
-    ) ||
+    (!issue.inspection &&
+      !db.issues.some(
+        (p) =>
+          p.left === issue.left &&
+          p.right === issue.right &&
+          p.reason === issue.reason &&
+          p.left_quote === issue.left_quote &&
+          p.right_quote === issue.right_quote,
+      )) ||
+    (pair && (pair.expected_left !== versions[0] || pair.expected_right !== versions[1])) ||
     items?.some(
       (n, i) =>
         n.sha256 !== versions[i] ||
@@ -1051,29 +1122,57 @@ export function Compare({ db, issue, after, close, open }: Panel & { issue: Issu
   const [error, fail] = useState('')
   const [pending, wait] = useState(false)
   useEffect(() => {
-    Promise.all([issue.left, issue.right].map((id) => api<Full>('notes/' + id)))
-      .then(load)
-      .catch((e) => fail(err(e)))
+    let current = true
+    const params = new URLSearchParams({ left: issue.left, right: issue.right })
+    Promise.all([
+      Promise.all([issue.left, issue.right].map((id) => api<Full>('notes/' + id))),
+      issue.inspection || api<InspectionPair | null>('governance/pair?' + params),
+    ])
+      .then(([notes, match]) => {
+        if (!current) return
+        review(match || undefined)
+        load(notes)
+      })
+      .catch((e) => current && fail(err(e)))
+    return () => {
+      current = false
+    }
   }, [issue])
+  function merge(main: number) {
+    if (!items) return
+    const a = items[main],
+      b = items[1 - main]
+    const body =
+      issue.kind === 'conflict' ? '' : a.body === b.body ? a.body : a.body + '\n\n' + b.body
+    edit({ main, title: a.title, body })
+  }
   async function decide(keep: string) {
     if (!items || pending || stale) return
     wait(true)
     try {
-      await api('resolve', {
-        left: issue.left,
-        right: issue.right,
+      const [a, b] = draft?.main === 1 ? [items[1], items[0]] : items
+      await api(pair ? 'governance/reconcile' : 'resolve', {
+        left: a.id,
+        right: b.id,
         keep,
-        expected_left: items[0].sha256,
-        expected_right: items[1].sha256,
+        expected_left: a.sha256,
+        expected_right: b.sha256,
+        ...(draft ? { title: draft.title, body: draft.body } : {}),
       })
-      after(keep === 'both' ? '已保留两条，内容变化后会再次核对' : '已归档另一条笔记，支持恢复')
+      const result =
+        keep === 'both'
+          ? '已保留两条，内容变化后会再次核对'
+          : keep === 'merge'
+            ? '已合并，保留两份原文历史'
+            : '已归档另一条笔记'
+      after(result + (pair ? ' · 可在治理操作记录中撤销' : ''))
     } catch (e) {
       fail(err(e))
     } finally {
       wait(false)
     }
   }
-  if (stale)
+  if (stale && !draft)
     return (
       <Dialog title="核对笔记" close={close}>
         <p role="alert">笔记或核对建议已变更，请重新打开最新版本。</p>
@@ -1085,31 +1184,60 @@ export function Compare({ db, issue, after, close, open }: Panel & { issue: Issu
       </Dialog>
     )
   return (
-    <Dialog title="核对笔记" classes="compare" close={close}>
+    <Dialog
+      title={draft ? '编辑合并稿' : '核对笔记'}
+      classes={'compare' + (draft ? ' merging' : '')}
+      close={() => {
+        if (!pending) draft ? askDiscard(true) : close()
+      }}
+    >
       <p>
-        {issue.reason}。{db.readOnly ? '只读模式下可查看两份原文。' : '只保留一条时，另一条会被归档。'}
+        {issue.reason}。
+        {db.readOnly ? '只读模式下可查看两份原文。' : '只保留一条时，另一条会被归档。'}
       </p>
-      {error && <div className="warn">{error}</div>}
+      {error && (
+        <div className="warn" role="alert">
+          {error}
+        </div>
+      )}
+      {discard && (
+        <Dialog title="放弃合并稿？" close={() => askDiscard(false)}>
+          <p>关闭后将丢失这份草稿，两篇原文保持不变。</p>
+          <footer>
+            <button className="btn" onClick={() => askDiscard(false)}>
+              继续编辑
+            </button>
+            <button className="btn primary" onClick={close}>
+              放弃并关闭
+            </button>
+          </footer>
+        </Dialog>
+      )}
       <div className="columns">
         {items?.map((n, i) => (
           <div key={n.id}>
-            <button className="textbtn" onClick={() => open(n.id)}>
+            <button className="textbtn" disabled={!!draft || pending} onClick={() => open(n.id)}>
               {n.title}
-              <ArrowUpRight />
+              {!draft && <ArrowUpRight />}
             </button>
             <small>
-              {date(n.modified)} · {evidence(n)} · {n.scope === 'global' ? '全局' : n.scope}
+              {n.as_of ? '适用日 ' + n.as_of : '更新于 ' + date(n.modified)} · {evidence(n)} ·{' '}
+              {n.scope === 'global' ? '全局' : n.scope}
             </small>
             <small>{n.sources.join(' · ')}</small>
-            {issue.left_quote && (
-              <div className="warn">{i ? issue.right_quote : issue.left_quote}</div>
-            )}
-            <pre className="plain">{n.body}</pre>
-            {!db.readOnly && (
+            <ComparedText
+              body={n.body}
+              quote={
+                i ? issue.right_quote || pair?.right_quote : issue.left_quote || pair?.left_quote
+              }
+            />
+            {!db.readOnly && !draft && retain === undefined && (
               <button
                 className="btn"
-                disabled={pending || !active(n)}
-                onClick={() => decide(i ? 'right' : 'left')}
+                disabled={
+                  pending || !active(n) || (i ? pair?.protected_left : pair?.protected_right)
+                }
+                onClick={() => confirm(i)}
               >
                 只保留这条
               </button>
@@ -1117,12 +1245,102 @@ export function Compare({ db, issue, after, close, open }: Panel & { issue: Issu
           </div>
         ))}
       </div>
+      {draft && items && (
+        <div className="merge-draft">
+          {stale && (
+            <p role="alert" className="warn">
+              原文已变化，已暂停提交。可复制保留草稿，重新核对两篇笔记。
+            </p>
+          )}
+          <label>
+            保留笔记
+            <select
+              aria-label="保留笔记"
+              value={draft.main}
+              onChange={(e) => edit({ ...draft, main: Number(e.target.value) })}
+            >
+              {items.map((n, i) => (
+                <option
+                  key={n.id}
+                  value={i}
+                  disabled={!!(i ? pair?.merge_right : pair?.merge_left)}
+                >
+                  {i ? '右' : '左'} · {n.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          <small>
+            沿用所选笔记的路径与分类，归档另一篇。标签、别名和来源会保留，引用此笔记的整理成果可能需要复核。
+          </small>
+          <input
+            aria-label="合并标题"
+            maxLength={180}
+            value={draft.title}
+            onChange={(e) => edit({ ...draft, title: e.target.value })}
+          />
+          <textarea
+            aria-label="合并正文"
+            autoFocus
+            rows={6}
+            maxLength={1000000}
+            placeholder="两篇说法不同，请写出核实后的结论及适用条件。"
+            value={draft.body}
+            onChange={(e) => edit({ ...draft, body: e.target.value })}
+          />
+        </div>
+      )}
+      {!db.readOnly && pair?.merge_left && pair.merge_right && (
+        <small className="merge-limit">暂不可合并 · {pair.merge_left}</small>
+      )}
       <footer>
-        {!db.readOnly && (
-          <button className="btn" disabled={pending || !items} onClick={() => decide('both')}>
-            两条都保留
-          </button>
-        )}
+        {!db.readOnly &&
+          items &&
+          (draft ? (
+            <>
+              <button className="btn" disabled={pending} onClick={() => edit(undefined)}>
+                放弃合并稿
+              </button>
+              <button
+                className="btn primary"
+                disabled={pending || !!stale || !draft.title.trim() || !draft.body.trim()}
+                onClick={() => decide('merge')}
+              >
+                确认合并并归档
+              </button>
+            </>
+          ) : retain !== undefined ? (
+            <>
+              <small>
+                归档《{items[1 - retain].title}》，仅保留{retain ? '右' : '左'}侧笔记。
+              </small>
+              <button className="btn" disabled={pending} onClick={() => confirm(undefined)}>
+                取消
+              </button>
+              <button
+                className="btn primary"
+                disabled={pending}
+                onClick={() => decide(retain ? 'right' : 'left')}
+              >
+                确认归档
+              </button>
+            </>
+          ) : (
+            <>
+              <button className="btn" disabled={pending} onClick={() => decide('both')}>
+                两条都保留
+              </button>
+              {pair && (!pair.merge_left || !pair.merge_right) && (
+                <button
+                  className="btn primary"
+                  disabled={pending}
+                  onClick={() => merge(pair.merge_left ? 1 : 0)}
+                >
+                  编辑合并稿
+                </button>
+              )}
+            </>
+          ))}
       </footer>
     </Dialog>
   )

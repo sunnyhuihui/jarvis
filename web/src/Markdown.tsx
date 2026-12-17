@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react'
 import type { Options } from 'react-markdown'
 
-type Props = Pick<Options, 'components' | 'children'>
+type Props = Pick<Options, 'components' | 'children' | 'urlTransform'>
 
 const plain = ({ children }: Props) => <div className="plain">{children}</div>
 const Renderer = lazy(async () => {

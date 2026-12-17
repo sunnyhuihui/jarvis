@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, err, request } from './shared'
 import type { ModelStatus, Clients } from './ModelSettings'
+import { useChatFiles, type ChatFile } from './useChatFiles'
 
 export type Citation = {
   id: string
@@ -9,6 +10,10 @@ export type Citation = {
   sha256?: string
   reason?: string
   via?: string
+  file?: boolean
+  picture?: { id: string; sha256: string }
+  truncated?: boolean
+  offset?: number
 }
 export type Answer = {
   mode: string
@@ -18,10 +23,20 @@ export type Answer = {
   effort?: string
   warning?: string
   citations: Citation[]
+  cited?: number[]
   related?: Citation[]
+  files?: ChatFile[]
+  vision?: boolean
+  vision_attempted?: boolean
 }
 type Turn = { question: string; result: Answer }
-export type Summary = { id: string; title: string; count: number; updated: string }
+export type Summary = {
+  id: string
+  title: string
+  count: number
+  updated: string
+  attachments?: { name: string; size: number }[]
+}
 type Conversation = Summary & { turns: Turn[] }
 type StreamEvent =
   | ({ type: 'sources' } & Omit<Answer, 'answer'>)
@@ -116,6 +131,29 @@ export function useChat(persistent: boolean, configuring: boolean) {
   const [loading, load] = useState(false)
   const [notice, warn] = useState('')
   const [active, focus] = useState(-1)
+  const files = useChatFiles()
+  const dirty = !busy && !!(draft.trim() || files.items.length)
+  useEffect(() => {
+    if (!dirty) return
+    const remind = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = true
+    }
+    window.addEventListener('beforeunload', remind)
+    return () => window.removeEventListener('beforeunload', remind)
+  }, [dirty])
+  const [refs, showRefs] = useState<boolean>()
+  const [wide, resize] = useState(() => matchMedia('(min-width: 1001px)').matches)
+  useEffect(() => {
+    const media = matchMedia('(min-width: 1001px)')
+    const change = () => {
+      resize(media.matches)
+      showRefs(undefined)
+    }
+    media.addEventListener('change', change)
+    return () => media.removeEventListener('change', change)
+  }, [])
+  const [visionChoice, setVision] = useState<boolean>()
   const running = useRef<AbortController | null>(null)
   const revision = useRef(0)
   useEffect(() => {
@@ -167,6 +205,8 @@ export function useChat(persistent: boolean, configuring: boolean) {
       extract
   const remote = !['extract', 'local'].includes(choice.provider)
   const client = clients[choice.provider as keyof Clients]
+  const canVision = choice.provider === 'local' || !!client?.vision?.includes(choice.model)
+  const vision = files.hasImages && canVision && (visionChoice ?? choice.provider === 'codex')
   const levels =
     choice.provider === 'deepseek'
       ? ['none', 'low', 'high', 'max']
@@ -186,6 +226,7 @@ export function useChat(persistent: boolean, configuring: boolean) {
   }
 
   function choose(option: Choice) {
+    setVision(undefined)
     remember({ ...prefs, selected: option })
     setCheckError('')
   }
@@ -225,6 +266,9 @@ export function useChat(persistent: boolean, configuring: boolean) {
     wait(false)
     load(false)
     show([])
+    files.clear(true)
+    showRefs(undefined)
+    setVision(undefined)
     focus(-1)
     identify(undefined)
     setCount(0)
@@ -252,9 +296,20 @@ export function useChat(persistent: boolean, configuring: boolean) {
     }
   }
 
-  async function send(start: boolean) {
-    const question = draft.trim()
-    if (running.current || loading || checking || !question) return
+  const outgoing = {
+    query: draft.trim() || (files.ready.length ? '请提炼这些附件的主要内容。' : ''),
+    ...choice,
+    effort,
+    files: files.ready.map((file) => file.id),
+    include_notes: !!files.ready.length && files.combine,
+    vision,
+    conversation: id,
+  }
+  async function send(start: boolean, token?: string) {
+    const attached = files.ready
+    const question = outgoing.query
+    if (running.current || loading || checking || !question || files.blocked) return
+    if (remote && attached.length && !token) return
     const controller = new AbortController()
     running.current = controller
     const prior = start ? [] : turns
@@ -267,20 +322,21 @@ export function useChat(persistent: boolean, configuring: boolean) {
     }
     write('')
     warn('')
+    if (refs) showRefs(undefined)
     wait(true)
     focus(prior.length)
-    let result: Answer = { mode: 'search', answer: '', citations: [] }
+    let result: Answer = { mode: 'search', answer: '', citations: [], files: attached, vision }
     const render = () => show([...prior, { question, result }])
     render()
     try {
       const response = await request(
         'ask/stream',
         {
-          query: question,
-          ...choice,
-          effort,
+          ...outgoing,
           allow_general: choice.provider !== 'extract' && !prefs.strict,
           allow_cloud: remote,
+          allow_files: !!token,
+          preview_token: token,
           save: persistent,
           conversation,
           count: start ? 0 : savedCount,
@@ -297,6 +353,8 @@ export function useChat(persistent: boolean, configuring: boolean) {
         if (event.type === 'delta') result = { ...result, answer: result.answer + event.text }
         if (event.type === 'done') {
           result = event.result
+          files.sent(attached, !!event.conversation)
+          setVision(undefined)
           render()
           if (choice.provider === 'workbuddy' || choice.provider === 'codex') {
             api<Clients>('models/clients')
@@ -319,6 +377,7 @@ export function useChat(persistent: boolean, configuring: boolean) {
     } catch (error) {
       if (ticket !== revision.current) return
       show(prior)
+      if (!prior.length) rename('')
       focus(prior.length - 1)
       write(question)
       warn(controller.signal.aborted ? '已停止回答' : err(error))
@@ -344,6 +403,7 @@ export function useChat(persistent: boolean, configuring: boolean) {
     setEffort: (level: string) => remember({ ...prefs, levels: { ...prefs.levels, [key]: level } }),
     setStrict: (strict: boolean) => remember({ ...prefs, strict }),
     remote,
+    dirty,
     draft,
     write,
     turns,
@@ -355,6 +415,13 @@ export function useChat(persistent: boolean, configuring: boolean) {
     notice,
     active,
     focus,
+    files,
+    outgoing,
+    refs: refs ?? (wide && !!turns[active]?.result.citations.length),
+    showRefs,
+    vision,
+    canVision,
+    setVision,
     reset,
     restore,
     send,
