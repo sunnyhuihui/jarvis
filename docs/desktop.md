@@ -13,14 +13,14 @@
 
 ## 安装和升级
 
-从 0.13.0 起，窗口控制、页面标题和操作按钮位于同一排。可从空白处拖动窗口。桌面 ZIP、应用文件和「关于」菜单显示桌面版本，例如 `Jarvis 0.13.0.app`。侧栏底部和知识库设置显示服务版本。升级前请先保存工作、退出桌面端，更新同一 Python 环境中的 wheel。若你另行启动了本地服务，请重新启动它。
+从 0.13.0 起，窗口控制、页面标题和操作按钮位于同一排。可从空白处拖动窗口。桌面 ZIP、应用文件和「关于」菜单显示桌面版本，例如 `Jarvis 0.15.0.app`。侧栏底部和知识库设置显示服务版本。升级前请先保存工作、退出桌面端，更新同一 Python 环境中的 wheel。若你另行启动了本地服务，请重新启动它。
 
-解压完整包，进入含有 `SHA256SUMS` 的目录。按[安装步骤](multimodal.md#运行这个版本)安装同版本 wheel 后运行以下命令。示例使用 0.13.0，使用[其他发布包](https://github.com/sunnyhuihui/jarvis/releases)时替换对应版本号。安装器会将应用放在 `~/Applications/`。桌面预览采用临时签名，尚未经过 Apple 公证。
+解压完整包，进入含有 `SHA256SUMS` 的目录。按[安装步骤](multimodal.md#运行这个版本)安装同版本 wheel 后运行以下命令。示例使用 0.15.0，使用[其他发布包](https://github.com/sunnyhuihui/jarvis/releases)时替换对应版本号。安装器会将应用放在 `~/Applications/`。桌面预览采用临时签名，尚未经过 Apple 公证。
 
 ```sh
 shasum -a 256 -c SHA256SUMS
-"$HOME/.jarvis-env/bin/python" macos/install.py Jarvis-0.13.0-macos-universal.zip
-open "$HOME/Applications/Jarvis 0.13.0.app"
+"$HOME/.jarvis-env/bin/python" macos/install.py Jarvis-0.15.0-macos-universal.zip
+open "$HOME/Applications/Jarvis 0.15.0.app"
 ```
 
 如果你使用其他虚拟环境，把命令中的 Python 路径改为相应环境的 `bin/python`。

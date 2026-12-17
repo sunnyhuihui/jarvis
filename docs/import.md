@@ -35,7 +35,7 @@ HTML 和 SVG 的静态预览不加载外链、不执行脚本。部分效果可�
 - 录音需要安装同版本的 `voice` 扩展。本地模型使用 CTranslate2 格式，目录需包含 `config.json`、`tokenizer.json` 和 `model.bin`。Jarvis 也会检查本机已有的 `Systran/faster-whisper-small` 快照。不会自动下载模型。下例假定本地已有模型和安装包。
 
 ```sh
-python -m pip install './jarvis_local_kb-0.12.0-py3-none-any.whl[voice]'
+python -m pip install './jarvis_local_kb-0.15.0-py3-none-any.whl[voice]'
 export JARVIS_WHISPER_MODEL="$HOME/models/faster-whisper-small"
 jarvis --vault "$HOME/Jarvis" import "./访谈.m4a"
 jarvis --vault "$HOME/Jarvis" import "./扫描件.pdf" --ocr
