@@ -25,6 +25,22 @@
 
 ![临时演示库里的项目、学习、代码和生活笔记自动连成知识图谱](docs/graph.png)
 
+## 0.14.0 · 把需要你判断的区别标出来
+
+两份行程里，集合时间一个写 18:30，一个写 19:30。打开「智能整理 → 深度检查」，核对原句和日期，再决定分开保留、选一份或编辑合并稿。也能找不同标题下的重复笔记，设置 30 到 365 天的时效提醒。合并后可在「操作记录」撤销。[检查范围与本机语义查重](docs/governance.md#深度检查)
+
+![对照两篇笔记并编辑合并稿](docs/governance-merge.png)
+
+## 0.13.0 · 把截图和文件贴进聊天框
+
+一张活动海报、一份行程表，直接问「几点集合？这两份资料有什么出入？」。点编号回到原文，再点「用附件追问」，让模型做一张可以分享的 HTML 行程卡。
+
+![聊天里的 HTML 行程卡、原始海报和行程依据，来自虚构资料与模拟视觉模型](docs/chat-html.png)
+
+附件默认只用于本轮。想一起查旧笔记，勾选「结合知识库」。发送给外部模型前可以展开核对材料。觉得回答值得留，就编辑后「存为建议」。支持[本地摘录、截图识别、看图问答与静态网页预览](docs/multimodal.md)。
+
+**版本说明**　当前源码为 0.14.0，可按下方源码步骤运行。下方 v0.12.0 下载链接对应上一版，不包含聊天附件和深度检查功能。
+
 ## 从一堆笔记到可以复用的经验
 
 **[下载 v0.12.0 完整包](https://github.com/sunnyhuihui/jarvis/releases/download/v0.12.0/Jarvis-0.12.0-release.zip)** · [更新说明](https://github.com/sunnyhuihui/jarvis/releases/tag/v0.12.0) · [macOS 安装与升级](docs/desktop.md)
@@ -61,7 +77,7 @@
 
 ### 丢进去，提炼出来，用的时候直接问
 
-1. **随手收。** 在网页里拖入 PDF、Word、Excel、PPT、Markdown 或代码文件，也能用命令行导入。Jarvis 会留好原件，从支持的文档里提取文字和摘要。[支持的格式](docs/import.md)
+1. **随手收。** 把 PDF、Word、Excel、PPT、Markdown 或代码文件拖到侧栏导入区，或用命令行导入，保留原件并提取文字。拖进问答区只添加到本轮。[支持的格式](docs/import.md)
 2. **文件改了，自动收新版本。** 开启[自动收件](docs/watch.md)后，服务运行期间，把文件放进指定文件夹就行。同样的内容会去重，改过的文件另存一版，旧资料依然能翻出来。
 3. **把长文变短。** 打开「资料库」，点[提炼笔记](docs/distill.md)。一份几千字的会议纪要，可以先挑出决定、适用条件和待确认事项。你对照原文看一眼，保存后就能用来问答。
 4. **问一句，拿回原文。** 默认在本机查找相关段落，点引用就能看出处。想让 AI 帮你把几篇笔记提取成清单，可以[选择问答模型](docs/models.md)，也可以直接让接入的 Agent 来做。
@@ -118,8 +134,9 @@ python -m pip install './jarvis_local_kb-0.12.0-py3-none-any.whl[mcp,crypto]'
 从源码构建需要 [uv](https://docs.astral.sh/uv/)、Node.js 24 和 npm。源码压缩包不含编译后的网页，请先构建前端。
 
 ```sh
-# 解压 0.12.0 源码后，在包含 pyproject.toml 的目录运行
+# 在包含 pyproject.toml 的源码目录运行
 npm --prefix web ci
+npm --prefix web test
 npm --prefix web run build
 uv sync --locked --no-editable --extra mcp --extra crypto
 source .venv/bin/activate
@@ -197,6 +214,7 @@ jarvis --vault "$VAULT" mcp --config codex
 
 | 目标 | 从这里开始 |
 | --- | --- |
+| 粘贴截图、上传文件、读图、预览 HTML | [多模态问答与附件隐私](docs/multimodal.md) |
 | 检查健康度、让助手归纳 | [一键治理、批量撤销、助手任务](docs/governance.md) · [定时整理](docs/journal.md#让助手定时总结) |
 | 记笔记、整理双链 | ⌘/Ctrl + J 新建，⌘/Ctrl + K 搜索。了解[分类与问答](docs/insights.md)、[文件格式和迁移](docs/storage.md) |
 | 把资料变成可引用的笔记 | [导入文档、图片、录音或剪藏网页](docs/import.md) · [核对提炼稿](docs/distill.md) · [自动收件](docs/watch.md) |
