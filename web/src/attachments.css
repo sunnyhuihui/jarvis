@@ -6,7 +6,6 @@
 .file-settings label,
 .file-warning,
 .attachment-meta,
-.attach-picker label,
 .code-toolbar,
 .file-consent > section > small {
   display: flex;
@@ -33,25 +32,48 @@
 }
 .reference-photos {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  padding: 2px 1px 6px;
+  margin-top: 14px;
 }
 .reference-photos > button {
   border: 1px solid var(--line);
-  padding: 6px 10px 6px 6px;
-  gap: 10px;
+  position: relative;
+  flex: none;
+  flex-direction: column;
+  align-items: stretch;
+  width: clamp(min(176px, 80%), 40%, 254px);
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
   border-radius: 12px;
   text-align: left;
-  max-width: min(100%, 270px);
+  scroll-snap-align: start;
   font-size: 13px;
+}
+.reference-photos .file-info {
+  padding: 8px 30px 10px 12px;
+}
+.reference-photos > button > svg {
+  position: absolute;
+  right: 12px;
+  bottom: 17px;
 }
 .reference-photos > button:hover {
   background: #f7f8f7;
+  border-color: #c9cbca;
 }
 .reference-photos .thumb {
-  width: 62px;
-  height: 48px;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.8;
+  border-radius: 0;
+}
+.reference-photos .thumb img {
+  object-fit: contain;
 }
 .file-chip,
 .sent-files > .file-open {
@@ -346,7 +368,6 @@ dialog.image-view {
 .file-consent footer {
   flex-wrap: wrap;
 }
-.attach-picker label,
 .answer-draft input,
 .answer-draft textarea {
   padding: 9px 12px;
@@ -354,30 +375,6 @@ dialog.image-view {
   border-radius: 9px;
   width: 100%;
   font-size: 14px;
-}
-.attach-picker input {
-  flex: 1;
-  min-width: 0;
-}
-.attach-picker > section > div {
-  max-height: 49dvh;
-  overflow: auto;
-  margin: 10px 0 14px;
-}
-.attach-picker > section > div button {
-  padding: 10px 8px;
-  width: 100%;
-  justify-content: flex-start;
-  text-align: left;
-  overflow-wrap: anywhere;
-  border-radius: 8px;
-}
-.attach-picker button:hover {
-  background: var(--paper);
-}
-.attach-picker strong,
-.attach-picker small {
-  display: block;
 }
 .delivery-list {
   margin: 14px 0;
@@ -710,4 +707,58 @@ dialog.html-expanded {
   .welcome .chat-start h2 {
     font-size: 20px;
   }
+}
+
+.file-compare {
+  margin-block: 12px 16px;
+  min-width: 0;
+  color: #343b3b;
+}
+.file-compare summary {
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-bottom: 9px;
+}
+.file-compare th,
+.file-compare td {
+  max-width: 18em;
+  overflow-wrap: anywhere;
+}
+.file-compare td small {
+  display: block;
+  color: #a54423;
+}
+.file-compare td button {
+  display: inline;
+  line-height: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.file-compare td button:hover {
+  color: #246493;
+}
+.file-coverage,
+.file-compare > small {
+  display: block;
+  margin-top: 7px;
+  font-size: 12px;
+  color: #6b7377;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.file-coverage {
+  background: #fff5ec;
+  color: #8f4c25;
+  padding: 8px 12px;
+  border-radius: 9px;
+}
+.extract-heading {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.extract-heading small {
+  font-size: 12px;
+  font-weight: normal;
+  color: #737b7c;
 }

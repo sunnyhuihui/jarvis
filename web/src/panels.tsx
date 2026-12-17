@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, type FormEvent } from 'react'
 import { SourceImage } from './SourceImage'
+import { MaterialLinks } from './MaterialLinks'
 import { CodeBlock } from './CodeBlock'
 import { staticLanguage } from './answerMarkup'
 import { Evidence } from './Passages'
@@ -791,6 +792,17 @@ export function Reader({
                     <span key={t}>#{t}</span>
                   ))}
                 </div>
+                <MaterialLinks
+                  db={db}
+                  note={note}
+                  open={open}
+                  act={act}
+                  blocked={!!stale || pending}
+                  changed={(value, message) => {
+                    if (value.id === id) set(value)
+                    after(message, id)
+                  }}
+                />
                 {note.summary && !preview && <blockquote>{note.summary}</blockquote>}
                 {proposal === 'revise' ? (
                   <div className="columns revision-preview">
@@ -986,7 +998,7 @@ export function Reader({
                     <Star fill={note.starred ? '#f5b44b' : 'none'} />
                   </button>
                 )}
-                {active(note) && (
+                {(active(note) || db.materialEdges.some((edge) => edge.target === id)) && (
                   <button className="icon" title="查看局部图谱" onClick={() => graph(note.id)}>
                     <Network />
                   </button>

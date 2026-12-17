@@ -76,6 +76,7 @@ import { Daily, Profile } from './Memory'
 import { LongTerm } from './LongTerm'
 import { ChatPage, Composer, HistoryPage } from './Chat'
 import { useChat } from './useChat'
+import { MaterialLibrary } from './MaterialLibrary'
 
 const Governance = lazy(() =>
   import('./Governance')
@@ -116,6 +117,7 @@ function App() {
   const [db, setDB] = useState<Workspace>()
   const [center, locate] = useState<string>()
   const [page, go] = useState<Page>(pageFromLocation)
+  const [libraryQuery, startQuery] = useState('')
   const [modal, set] = useState<Modal | undefined>(guideFromLocation)
   const chat = useChat(!!db && !db.demo && !db.readOnly, modal?.type === 'guide')
   const [nextChat, promptSwitch] = useState<ChatTarget>()
@@ -142,6 +144,7 @@ function App() {
         }
       }
       go(next)
+      startQuery('')
       locate(undefined)
       toggle(false)
       focus(false)
@@ -242,6 +245,13 @@ function App() {
     }
   }, [toast])
   const live = useMemo(() => db?.notes.filter(active) || [], [db])
+  const graph = useMemo(() => {
+    const materials = new Set(db?.materialEdges.map((e) => e.target))
+    return {
+      nodes: db?.notes.filter((n) => active(n) || materials.has(n.id)) || [],
+      edges: db ? db.edges.concat(db.materialEdges) : [],
+    }
+  }, [db])
   if (!db)
     return (
       <div className="empty center">
@@ -254,10 +264,10 @@ function App() {
         )}
       </div>
     )
-  const { notes, edges, issues, waiting, readOnly } = db
+  const { notes, issues, waiting, readOnly } = db
   const readonly = readOnly || !!error
   const count = issues.length + waiting.length + db.warnings.length + db.verificationDue
-  const current = live.find((n) => n.id === center)
+  const current = graph.nodes.find((n) => n.id === center)
   const title = current
     ? '局部图谱'
     : page in pages
@@ -286,7 +296,8 @@ function App() {
       </button>
     )
   }
-  function navigate(id: Page) {
+  function navigate(id: Page, query = '') {
+    startQuery(query)
     locate(undefined)
     go(id)
     window.history.replaceState(
@@ -539,7 +550,7 @@ function App() {
               current.title
             ) : page === 'graph' ? (
               <>
-                {live.length} 个节点 <b>·</b> {edges.length} 条关系
+                {graph.nodes.length} 个节点 <b>·</b> {graph.edges.length} 条关系
               </>
             ) : page === 'chat' ? (
               <span className="thread-name">{chat.title}</span>
@@ -644,8 +655,8 @@ function App() {
                 key={current?.id || 'global'}
                 center={current?.id}
                 reset={() => locate(undefined)}
-                notes={live}
-                edges={edges}
+                notes={graph.nodes}
+                edges={graph.edges}
                 open={open}
                 full={full}
                 expand={() => focus(!full)}
@@ -722,6 +733,14 @@ function App() {
               settings={settings}
               connect={() => set({ type: 'guide', initial: 'connect' })}
               review={() => navigate('review')}
+            />
+          ) : page === 'sources' ? (
+            <MaterialLibrary
+              db={db}
+              chat={chat}
+              open={open}
+              done={() => navigate('chat')}
+              initialQuery={libraryQuery}
             />
           ) : page === 'review' ? (
             <Suspense
@@ -862,7 +881,13 @@ function App() {
         />
       )}
       {modal?.type === 'search' && (
-        <Lookup db={db} ask={(draft) => switchChat({ draft })} open={open} close={close} />
+        <Lookup
+          db={db}
+          ask={(draft) => switchChat({ draft })}
+          open={open}
+          close={close}
+          library={page === 'sources' ? undefined : (query) => navigate('sources', query)}
+        />
       )}
       {nextChat && (
         <Dialog title="放弃未发送的内容？" close={() => promptSwitch(undefined)}>

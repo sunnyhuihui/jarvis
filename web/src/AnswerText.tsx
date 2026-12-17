@@ -23,7 +23,9 @@ function CitationLink({ number }: { number: number }) {
       type="button"
       title={ref.title}
       className="cite-link"
-      aria-label={'引用 ' + number + ' · ' + ref.title}
+      aria-label={
+        '引用 ' + number + ' · ' + ref.title + (ref.file_location ? ' · ' + ref.file_location : '')
+      }
       onClick={() => (file ? preview({ file, citation: ref }) : open(ref.id, ref))}
     >
       {number}
@@ -162,22 +164,105 @@ const renderers: Components = {
   h3: ({ children }) => <h3>{citations(children)}</h3>,
 }
 
+function FileComparison({ answer, preview }: Pick<Props, 'answer' | 'preview'>) {
+  const files = answer.files || []
+  if (files.length < 2) return null
+  const cited = new Set(answer.cited?.map((i) => answer.citations[i - 1]?.id))
+  const unused = answer.mode === 'model' ? files.filter((f) => !cited.has(f.id)) : []
+  const rows = answer.comparison || []
+  return (
+    <>
+      {unused.length > 0 && (
+        <small className="file-coverage">
+          模型引用了 {files.length - unused.length} / {files.length} 份附件。未引用{' '}
+          {unused.map((f) => f.name).join('、')}。
+        </small>
+      )}
+      {!!rows.length && (
+        <details className="file-compare" open={answer.mode === 'extract'}>
+          <summary>原文字段对照 · {rows.filter((r) => r.different).length} 项取值不同</summary>
+          <div className="answer-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>字段</th>
+                  {files.map((f, i) => (
+                    <th key={f.id} title={f.name}>
+                      {i + 1} · {f.name}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row.name}>
+                    <td>
+                      {row.name}
+                      {row.different && <small>不同</small>}
+                    </td>
+                    {files.map((file) => {
+                      const item = row.items.find(
+                        (v) => answer.citations[v.ref - 1]?.id === file.id,
+                      )
+                      const citation = item && answer.citations[item.ref - 1]
+                      return (
+                        <td key={file.id}>
+                          {item && citation ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                preview({
+                                  file,
+                                  focusText: true,
+                                  citation: {
+                                    ...citation,
+                                    excerpt: item.quote,
+                                    offset: item.offset,
+                                    file_location: item.location,
+                                  },
+                                })
+                              }
+                              title={item.location}
+                            >
+                              {item.value}
+                              <span className="cite-link">{item.ref}</span>
+                            </button>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                      )
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <small>本机按同名字段对照节选，点取值核对原文。“—” 表示节选中没有该字段。</small>
+        </details>
+      )}
+    </>
+  )
+}
+
 // Earlier turns stay immutable while the user types or another answer streams.
 export const AnswerText = memo(function AnswerText(props: Props) {
   const { answer, preview } = props
   return (
     <Context.Provider value={props}>
+      <FileComparison answer={answer} preview={preview} />
       {answer.mode === 'extract' ? (
         <div className="local-extract">
           {answer.citations.map((ref, i) => {
             const file = answer.files?.find((item) => item.id === ref.id)
             return (
-              <div key={ref.id}>
+              <div key={i}>
                 <div className="extract-heading">
                   <CitationLink number={i + 1} />
                   {ref.title}
+                  {ref.file_location && <small>{ref.file_location}</small>}
                 </div>
-                {file && isImage(file) && (
+                {file && isImage(file) && (!ref.file_number || ref.file_number === i + 1) && (
                   <ImageAnswer
                     file={file}
                     caption={file.name}

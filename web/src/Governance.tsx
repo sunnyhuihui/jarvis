@@ -46,6 +46,7 @@ const labels: Record<string, string> = {
   duplicate: '核对副本',
   stale: '引用待更新',
   recheck: '核对原文',
+  material: '资料待核对',
   blocked: '跟随原文暂停',
   due: '到期复核',
   check: '待核实',

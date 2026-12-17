@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { ArrowUp, ArrowUpRight, Search, Sparkles, Plus, X } from 'lucide-react'
+import { ArrowUp, ArrowUpRight, Search, Sparkles, Plus, X, ScanSearch } from 'lucide-react'
 import {
   Dialog,
   Dot,
@@ -77,11 +77,13 @@ export function Lookup({
   close,
   open,
   ask,
+  library,
 }: {
   db: Workspace
   close: () => void
   open: Open
   ask: (draft: string) => void
+  library?: (query: string) => void
 }) {
   const [q, type] = useState('')
   const [scope, filter] = useState('')
@@ -212,6 +214,12 @@ export function Lookup({
         {hits.length === 100 && <small>已展示前 100 条，可按范围缩小结果。</small>}
       </div>
       <footer>
+        {library && !scope && !ready && query && query.length <= 300 && (
+          <button className="textbtn" onClick={() => library(query)}>
+            <ScanSearch />
+            查找资料与图片
+          </button>
+        )}
         <button className="textbtn" onClick={() => ask(q)}>
           <Sparkles />
           问问 Jarvis
