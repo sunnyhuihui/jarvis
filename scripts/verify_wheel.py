@@ -15,7 +15,7 @@ sources = [
     *(p for p in static.rglob("*") if p.is_file()),
 ]
 expected = {p.relative_to(root).as_posix(): p for p in sources}
-for name in ("index.html", "jarvis.svg", "THIRD_PARTY.md", "LOBE_ICONS_LICENSE.txt"):
+for name in ("index.html", "jarvis.png", "jarvis.svg", "THIRD_PARTY.md", "LOBE_ICONS_LICENSE.txt"):
     if not (static / name).is_file():
         sys.exit(f"Missing web build file: {name}")
 for ext in ("js", "css"):
