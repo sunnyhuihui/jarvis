@@ -39,16 +39,22 @@ struct Settings: Codable {
                             port: settings.port, embeddings: settings.embeddings.map(expand))
     }
 
+    var vaultID: String {
+        SHA256.hash(data: Data(vault.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
     func matches(_ data: Data) -> Bool {
         struct Identity: Decodable {
             let app: String
             let vault_id: String
             let demo: Bool
+            let version: String
         }
         guard let identity = try? JSONDecoder().decode(Identity.self, from: data),
               identity.app == "jarvis-local-kb", !identity.demo else { return false }
-        let id = SHA256.hash(data: Data(vault.utf8)).map { String(format: "%02x", $0) }.joined()
-        return identity.vault_id == id
+        if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+           version != identity.version { return false }
+        return identity.vault_id == vaultID
     }
 }
 
@@ -132,6 +138,15 @@ final class Service: NSObject, URLSessionTaskDelegate {
                 return
             }
             completion(nil)
+        }.resume()
+    }
+
+    func loadAgenda(_ reply: @escaping (Data?) -> Void) {
+        var request = URLRequest(url: settings.origin.appendingPathComponent("api/planner/notifications"))
+        request.setValue("1", forHTTPHeaderField: "X-Jarvis")
+        session.dataTask(with: request) { [weak self] data, response, error in
+            guard self?.closed == false else { return }
+            reply(error == nil && (response as? HTTPURLResponse)?.statusCode == 200 ? data : nil)
         }.resume()
     }
 

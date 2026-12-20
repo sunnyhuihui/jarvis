@@ -2,7 +2,7 @@
   max-width: 1152px;
   margin: auto;
   padding: 30px clamp(22px, 4vw, 62px) 76px;
-  --muted: #707579;
+  --muted: var(--night-muted, #707579);
   overflow-wrap: anywhere;
 }
 .longterm h2 {
@@ -33,16 +33,16 @@
   margin-bottom: 24px;
 }
 .lt-head .switch b {
-  color: #ae4a21;
+  color: var(--night-ember, #ae4a21);
   font-weight: 550;
 }
 .lt-head label {
   min-width: 0;
   font-size: 13px;
-  color: #64676b;
+  color: var(--night-label, #64676b);
 }
 .lt-head select {
-  color: #343637;
+  color: var(--night-ink, #343637);
   max-width: 215px;
 }
 .lt-grid {
@@ -53,7 +53,7 @@
 }
 .lt-task {
   background:
-    radial-gradient(ellipse 112px 90px at 100% 6%, #ffe3ca 0 42%, transparent 43%),
+    radial-gradient(ellipse 112px 90px at 100% 6%, var(--night-gold-soft, #ffe3ca) 0 42%, transparent 43%),
     radial-gradient(
       ellipse 112px 90px at 100% 6%,
       transparent 54%,
@@ -66,7 +66,7 @@
       #eea27220 116%,
       transparent 117%
     ),
-    linear-gradient(110deg, #fff6ed, #fff1e2);
+    linear-gradient(110deg, var(--night-paper, #fff6ed), var(--night-gold-soft, #fff1e2));
   border-radius: 15px;
   padding: 22px 24px 25px;
 }
@@ -83,19 +83,19 @@
 }
 .lt-task p {
   margin: 4px 0 16px;
-  color: #755d50;
+  color: var(--night-ember, #755d50);
 }
 .lt-task form {
-  background: white;
+  background: var(--surface);
   padding: 6px 6px 6px 14px;
   color: var(--muted);
   box-shadow: var(--shadow);
-  border: 1px solid #eedbca;
+  border: 1px solid var(--night-tint-edge, #eedbca);
   border-radius: 13px;
 }
 .lt-task input,
 .lt-filters input {
-  color: #26292c;
+  color: var(--night-ink, #26292c);
   min-width: 0;
   flex: 1;
   outline: none;
@@ -156,7 +156,7 @@
   gap: 5px 12px;
 }
 .lt-meta b {
-  color: #b5471c;
+  color: var(--night-ember, #b5471c);
   font-weight: 500;
 }
 .lt-meta span[class^='lt-'] {
@@ -167,7 +167,7 @@
   line-height: 1.8;
   white-space: pre-wrap;
   font-size: 13.5px;
-  color: #51575c;
+  color: var(--night-label, #51575c);
 }
 .lt-excerpt {
   display: -webkit-box;
@@ -177,7 +177,7 @@
 }
 .lt-reason {
   margin-top: 6px;
-  color: #8a5a3f;
+  color: var(--night-ember, #8a5a3f);
   font-size: 13px;
 }
 .lt-edit {
@@ -195,13 +195,13 @@
 }
 .lt-edit label {
   flex-wrap: wrap;
-  color: #55595c;
+  color: var(--night-label, #55595c);
 }
 .lt-edit input {
   height: 34px;
-  background: white;
+  background: var(--surface);
   padding: 6px;
-  border: 1px solid #dedfdb;
+  border: 1px solid var(--night-edge, #dedfdb);
   border-radius: 7px;
 }
 .lt-edit .btn {
@@ -215,7 +215,7 @@
 .lt-filters label {
   flex: 1;
   min-width: 0;
-  border: 1px solid #e1e2e1;
+  border: 1px solid var(--night-edge, #e1e2e1);
   border-radius: 9px;
   padding: 8px 11px;
   font-size: 13px;
@@ -239,40 +239,40 @@
   gap: 3px;
   height: 8px;
   margin: 16px 0 10px;
-  background: #eaebe9;
+  background: var(--night-hover, #eaebe9);
 }
 .lt-bar span,
 .lt-summary i {
   background: var(--tone);
 }
 .lt-ready {
-  --tone: #24886f;
+  --tone: var(--night-mint, #24886f);
 }
 .lt-due {
-  --tone: #ce5a25;
+  --tone: var(--night-ember, #ce5a25);
 }
 .lt-muted {
-  --tone: #747780;
+  --tone: var(--night-muted, #747780);
 }
 .lt-conflict {
-  --tone: #b04051;
+  --tone: var(--night-rose, #b04051);
 }
 .lt-future {
-  --tone: #7b61af;
+  --tone: var(--night-iris, #7b61af);
 }
 .lt-summary button {
   display: flex;
   width: 100%;
   padding: 7px;
-  color: #525659;
+  color: var(--night-label, #525659);
   font-size: 13px;
   border-radius: 8px;
   font-variant-numeric: tabular-nums;
 }
 .lt-summary .lt-next {
   margin-top: 8px;
-  color: #ae4a21;
-  background: #fff1e4;
+  color: var(--night-ember, #ae4a21);
+  background: var(--night-gold-soft, #fff1e4);
 }
 .lt-summary button:hover {
   background: var(--hover);
@@ -309,7 +309,7 @@
   gap: 4px;
 }
 .lt-practices summary span {
-  color: #a94c23;
+  color: var(--night-ember, #a94c23);
   gap: 4px;
 }
 .lt-practices details[open] summary svg {
@@ -329,14 +329,14 @@
 }
 .lt-practices button:hover,
 .lt-practices summary:hover {
-  color: #b74b19;
+  color: var(--night-ember, #b74b19);
 }
 .lt-practices button strong svg {
   margin-left: 5px;
 }
 .lt-practices button span {
   line-height: 1.7;
-  color: #53575b;
+  color: var(--night-label, #53575b);
 }
 .longterm .empty {
   font-size: 13px;

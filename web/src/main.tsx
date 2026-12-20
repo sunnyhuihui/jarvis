@@ -1,3 +1,4 @@
+import { version as clientVersion } from '../package.json'
 import {
   lazy,
   Suspense,
@@ -7,9 +8,12 @@ import {
   useMemo,
   useCallback,
   type DragEvent,
+  type ComponentType,
 } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  Orbit,
+  Monitor,
   Archive,
   ArchiveRestore,
   ArrowUpRight,
@@ -44,7 +48,6 @@ import {
   ChevronRight,
   AlertTriangle,
 } from 'lucide-react'
-import Graph from './Graph'
 import {
   active,
   api,
@@ -67,26 +70,56 @@ import {
 import { Editor, Reader, Compare } from './panels'
 import { Lookup } from './Passages'
 import './style.css'
-import { Timeline } from './Timeline'
 import { ImportPanel, importDefaults } from './Import'
-import { Guide } from './Guide'
-import { Tasks } from './Tasks'
 import { Agents } from './Agents'
 import { Daily, Profile } from './Memory'
-import { LongTerm } from './LongTerm'
 import { ChatPage, Composer, HistoryPage } from './Chat'
 import { useChat } from './useChat'
 import { MaterialLibrary } from './MaterialLibrary'
+import { Assistant } from './Assistant'
+import { Alerts, BellButton, useAgenda } from './Agenda'
+import { ThemeButton } from './Desktop'
+import './theme.css'
 
-const Governance = lazy(() =>
-  import('./Governance')
-    .then(({ Governance }) => ({ default: Governance }))
-    .catch(() => ({
-      default: () => <div className="empty">未能加载智能整理。请保存编辑后刷新页面。</div>,
-    })),
-)
+// Load less frequent views on demand. The assistant and chat remain available if an update
+// replaces a chunk while a client is still open.
+function deferred<P extends object>(
+  title: string,
+  load: () => Promise<ComponentType<P>>,
+  modal = false,
+) {
+  const Page = lazy(() =>
+    load()
+      .then((component) => ({ default: component }))
+      .catch(() => ({
+        default: () => (
+          <div className={modal ? 'toast' : 'empty'} role="alert">
+            未能加载{title}。请保存编辑后刷新页面。
+          </div>
+        ),
+      })),
+  )
+  return (props: P) => (
+    <Suspense
+      fallback={
+        <div className={modal ? 'toast' : 'empty'} role="status">
+          正在打开{title}…
+        </div>
+      }
+    >
+      <Page {...props} />
+    </Suspense>
+  )
+}
+const Guide = deferred('使用指南', async () => (await import('./Guide')).Guide, true)
+const Tasks = deferred('整理任务', async () => (await import('./Tasks')).Tasks)
+const LongTerm = deferred('长期记忆', async () => (await import('./LongTerm')).LongTerm)
+const Governance = deferred('智能整理', async () => (await import('./Governance')).Governance)
+const Timeline = deferred('时间线', async () => (await import('./Timeline')).Timeline)
+const Graph = deferred('知识图谱', async () => (await import('./Graph')).default)
 
 const pages = {
+  assistant: ['个人助理', Orbit],
   graph: ['知识图谱', Network],
   chat: ['知识问答', MessagesSquare],
   chats: ['历史会话', History],
@@ -103,6 +136,14 @@ const pages = {
   archive: ['已归档', Archive],
 } as const
 type Page = keyof typeof pages | Cat
+
+const sections = [
+  { home: 'assistant', views: [] },
+  { home: 'chat', views: ['chats'] },
+  { home: 'all', views: ['all', 'sources', 'graph', 'starred', 'archive'] },
+  { home: 'review', views: ['tasks', 'agents'] },
+  { home: 'memory', views: ['daily', 'timeline', 'profile'] },
+] satisfies { home: keyof typeof pages; views: (keyof typeof pages)[] }[]
 type Modal =
   | { type: 'editor'; note?: Full; source?: Full; newFact?: boolean }
   | { type: 'reader'; id: string; anchor?: Anchor }
@@ -111,7 +152,7 @@ type Modal =
   | { type: 'settings' | 'help' | 'upload' }
   | { type: 'compare'; issue: Issue }
 type FileItem = { name: string; status: string; id?: string; error?: boolean }
-type ChatTarget = { id?: string; draft?: string }
+type ChatTarget = { id?: string; draft?: string; image?: File }
 
 function App() {
   const [db, setDB] = useState<Workspace>()
@@ -143,6 +184,7 @@ function App() {
           else chat.reset()
         }
       }
+      fold(undefined)
       go(next)
       startQuery('')
       locate(undefined)
@@ -155,7 +197,9 @@ function App() {
   function pageFromLocation(): Page {
     const view = location.hash.slice(1)
     if (/^chat\/[a-f0-9]{32}$/.test(view)) return 'chat'
-    return Object.hasOwn(pages, view) || Object.hasOwn(categories, view) ? (view as Page) : 'graph'
+    return Object.hasOwn(pages, view) || Object.hasOwn(categories, view)
+      ? (view as Page)
+      : 'assistant'
   }
   function guideFromLocation(): Modal | undefined {
     const initial = location.hash === '#guide' ? 'intro' : location.hash.split('#guide/')[1]
@@ -164,8 +208,21 @@ function App() {
   }
   const [error, fail] = useState('')
   const [toast, tell] = useState('')
+  const agenda = useAgenda(
+    db,
+    tell,
+    chat.busy || chat.loading
+      ? undefined
+      : (draft, image) => {
+          if (page === 'chat' || page === 'graph') {
+            chat.write(draft)
+            if (image) chat.files.add([image])
+          } else switchChat({ draft, image })
+        },
+  )
   const [full, focus] = useState(false)
   const [menu, toggle] = useState(false)
+  const [folded, fold] = useState<Page>()
   const [drag, highlight] = useState<'' | 'chat' | 'import'>('')
   const [options, chooseOptions] = useState(importDefaults)
   const [uploads, files] = useState<FileItem[]>([])
@@ -230,6 +287,10 @@ function App() {
         e.preventDefault()
         set({ type: 'search' })
       }
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 't' && !db?.readOnly) {
+        e.preventDefault()
+        agenda.create()
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j' && !db?.readOnly) {
         e.preventDefault()
         set({ type: 'editor' })
@@ -237,7 +298,7 @@ function App() {
     }
     window.addEventListener('keydown', handle)
     return () => window.removeEventListener('keydown', handle)
-  }, [modal, db])
+  }, [modal, db, agenda.scope])
   useEffect(() => {
     if (toast) {
       const id = setTimeout(() => tell(''), 3100)
@@ -255,7 +316,7 @@ function App() {
   if (!db)
     return (
       <div className="empty center">
-        <img width="40" alt="" src="/jarvis.svg" />
+        <img width="40" alt="" src="/jarvis.png" />
         {error || '正在打开知识库…'}
         {error && (
           <button className="btn" onClick={refresh}>
@@ -286,17 +347,16 @@ function App() {
       <button
         className={'nav ' + (page === id ? 'current' : '')}
         key={id}
+        aria-current={page === id ? 'page' : undefined}
         onClick={() => navigate(id)}
       >
         <Icon />
         {text}
-        {id === 'review' && !!count && (
-          <span className="review-indicator" title="有可处理的建议或文件告警" />
-        )}
       </button>
     )
   }
   function navigate(id: Page, query = '') {
+    fold(undefined)
     startQuery(query)
     locate(undefined)
     go(id)
@@ -413,7 +473,10 @@ function App() {
     navigate('chat')
     window.history.replaceState(null, '', '#chat' + (target.id ? '/' + target.id : ''))
     if (target.id) chat.restore(target.id)
-    else chat.reset(target.draft)
+    else {
+      chat.reset(target.draft)
+      if (target.image) chat.files.add([target.image])
+    }
   }
   const mobileMenu = menu ? ' show-nav' : ''
   const refsOpen = chat.refs
@@ -457,8 +520,8 @@ function App() {
               set({ type: 'guide' })
             }}
           >
-            <img alt="" src="/jarvis.svg" />
-            Jarvis <small>v{db.version}</small>
+            <img alt="" src="/jarvis.png" />
+            Jarvis <small>v{clientVersion}</small>
           </button>
           <button
             title="收起侧边栏"
@@ -475,38 +538,67 @@ function App() {
           <Search />
           搜索知识库<kbd>⌘ K</kbd>
         </button>
-        <nav>
-          <h3>工作空间</h3>
-          {(
-            [
-              'graph',
-              'chat',
-              'all',
-              'starred',
-              'sources',
-              'memory',
-              'agents',
-              'review',
-              'tasks',
-              'daily',
-              'timeline',
-              'profile',
-            ] as const
-          ).map(nav)}
-          <h3>知识分类</h3>
-          {cats.map((c) => (
-            <button
-              key={c}
-              className={'nav ' + (page === c ? 'current' : '')}
-              onClick={() => navigate(c)}
-            >
-              {c === 'inbox' ? <Inbox /> : <Dot id={c} />}
-              {categories[c].label}
-              <span className="qty">{live.filter((n) => n.category === c).length}</span>
-            </button>
-          ))}
-          <hr />
-          {nav('archive')}
+        <nav aria-label="主导航">
+          {sections.map(({ home, views }) => {
+            const [name, Glyph] = pages[home]
+            const library = home === 'all'
+            const nested = home !== 'chat' && views.length > 0
+            const category = library && Object.hasOwn(categories, page)
+            const selected = page === home || category || views.some((view) => view === page)
+            const expanded = selected && nested && folded !== home
+            const title = library ? '知识库' : name
+            return (
+              <div className="nav-group" key={home}>
+                <button
+                  type="button"
+                  className={'nav nav-root' + (selected ? ' current' : '')}
+                  aria-expanded={nested ? expanded : undefined}
+                  aria-current={page === home && !library ? 'page' : undefined}
+                  onClick={() => {
+                    if (nested && page === home) fold(expanded ? home : undefined)
+                    else {
+                      navigate(home)
+                      if (nested && menu) toggle(true)
+                    }
+                  }}
+                >
+                  <Glyph />
+                  {title}
+                  {home === 'review' && !!count && (
+                    <span className="review-indicator" title="有可处理的建议或文件告警" />
+                  )}
+                  {nested && <ChevronRight className="nav-arrow push" size={14} />}
+                </button>
+                {expanded && (
+                  <div className="nav-children" role="group" aria-label={title + '视图'}>
+                    {views.map(nav)}
+                    {library && (
+                      <details open={category || undefined} className="nav-categories">
+                        <summary>
+                          <ChevronRight size={14} />
+                          知识分类
+                        </summary>
+                        {cats.map((c) => (
+                          <button
+                            key={c}
+                            className={'nav ' + (page === c ? 'current' : '')}
+                            aria-current={page === c ? 'page' : undefined}
+                            onClick={() => navigate(c)}
+                          >
+                            {c === 'inbox' ? <Inbox /> : <Dot id={c} />}
+                            {categories[c].label}
+                            <span className="qty">
+                              {live.filter((n) => n.category === c).length}
+                            </span>
+                          </button>
+                        ))}
+                      </details>
+                    )}
+                  </div>
+                )}
+              </div>
+            )
+          })}
         </nav>
         {!readOnly && (
           <button className="drop-card" onClick={startUpload}>
@@ -522,7 +614,7 @@ function App() {
             <small>
               <i className={error ? 'offline' : ''} />
               {error ? '已断开' : readOnly ? '本地只读' : db.demo ? '退出后清空' : '本地存储'}
-              <span className="native-version">· v{db.version}</span>
+              <span className="native-version">· v{clientVersion}</span>
             </small>
           </div>
           <button
@@ -548,6 +640,12 @@ function App() {
           <span className="stats">
             {current ? (
               current.title
+            ) : page === 'assistant' ? (
+              readOnly ? (
+                '本地只读'
+              ) : (
+                '待办与项目'
+              )
             ) : page === 'graph' ? (
               <>
                 {graph.nodes.length} 个节点 <b>·</b> {graph.edges.length} 条关系
@@ -576,6 +674,8 @@ function App() {
             )}
           </span>
           <div className="push actions">
+            <ThemeButton />
+            {!readOnly && <BellButton agenda={agenda} />}
             <button
               className="icon mobile"
               aria-label="搜索"
@@ -583,7 +683,31 @@ function App() {
             >
               <Search />
             </button>
-            {page === 'chat' || page === 'chats' ? (
+            {page === 'assistant' && !readOnly ? (
+              <>
+                <button
+                  className="btn quiet"
+                  title="操作 Mac"
+                  aria-label="操作 Mac"
+                  onClick={() =>
+                    agenda.control({ intent: [{ action: 'open', target: 'calendar' }] })
+                  }
+                >
+                  <Monitor />
+                  <span>操作 Mac</span>
+                </button>
+                <button
+                  className="btn primary"
+                  disabled={!!error}
+                  aria-label="添加待办"
+                  title="添加待办 · ⇧⌘T"
+                  onClick={() => agenda.create()}
+                >
+                  <Plus />
+                  <span>添加待办</span>
+                </button>
+              </>
+            ) : page === 'chat' || page === 'chats' ? (
               <>
                 {page === 'chat' && !!chat.turns.length && (
                   <button
@@ -648,8 +772,34 @@ function App() {
             {error} <button onClick={refresh}>重试</button>
           </div>
         )}
+        {!error && clientVersion !== db.version && (
+          <div className="warn" role="status">
+            本机服务已切换到 v{db.version}，当前页面为 v{clientVersion}。请先保存草稿。
+            <button
+              disabled={chat.busy || busy}
+              onClick={() => {
+                if (document.querySelector('dialog[open], [data-unsaved]')) {
+                  tell('请先处理未保存的内容，再刷新页面')
+                } else location.reload()
+              }}
+            >
+              刷新页面
+            </button>
+          </div>
+        )}
         <div className="body">
-          {page === 'graph' ? (
+          {page === 'assistant' ? (
+            <Assistant
+              agenda={agenda}
+              db={db}
+              open={open}
+              review={(scope) => {
+                targetTasks(scope)
+                navigate('review')
+              }}
+              connect={() => set({ type: 'guide', initial: 'connect' })}
+            />
+          ) : page === 'graph' ? (
             live.length ? (
               <Graph
                 key={current?.id || 'global'}
@@ -663,7 +813,7 @@ function App() {
               />
             ) : (
               <div className="empty center first">
-                <img width="55" src="/jarvis.svg" alt="" />
+                <img width="55" src="/jarvis.png" alt="" />
                 <h2>欢迎使用 Jarvis</h2>
                 <p>
                   {readOnly
@@ -698,6 +848,7 @@ function App() {
             )
           ) : page === 'chat' ? (
             <ChatPage
+              action={readonly ? undefined : agenda.create}
               db={db}
               save={saved}
               refresh={refresh}
@@ -743,30 +894,23 @@ function App() {
               initialQuery={libraryQuery}
             />
           ) : page === 'review' ? (
-            <Suspense
-              fallback={
-                <div className="empty" role="status">
-                  正在打开智能整理…
-                </div>
-              }
-            >
-              <Governance
-                db={db}
-                refresh={refresh}
-                open={open}
-                compare={(issue) => set({ type: 'compare', issue })}
-                check={checkWithModel}
-                analyzing={analyzing}
-                scope={taskScope}
-                choose={targetTasks}
-                setup={() => navigate('tasks')}
-              />
-            </Suspense>
+            <Governance
+              db={db}
+              refresh={refresh}
+              open={open}
+              compare={(issue) => set({ type: 'compare', issue })}
+              check={checkWithModel}
+              analyzing={analyzing}
+              scope={taskScope}
+              choose={targetTasks}
+              setup={() => navigate('tasks')}
+            />
           ) : (
             <Library key={page} notes={listing} open={open} archive={page === 'archive'} />
           )}
           {page === 'graph' && !!live.length && (
             <Composer
+              action={readonly ? undefined : agenda.create}
               graph
               db={db}
               save={saved}
@@ -788,6 +932,8 @@ function App() {
           )}
         </div>
       </main>
+      {!readOnly && <Alerts db={db} agenda={agenda} desk={() => navigate('assistant')} />}
+      {agenda.modals}
       {drag && (
         <div className="drag">
           <CloudUpload size={38} />
@@ -962,7 +1108,7 @@ function App() {
             </>
           )}
           <footer>
-            <small>Jarvis v{db.version}</small>
+            <small>Jarvis v{clientVersion}</small>
             <button
               className="btn"
               onClick={() => {

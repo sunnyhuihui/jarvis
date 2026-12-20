@@ -13,6 +13,8 @@
   <key>CFBundleDevelopmentRegion</key><string>zh-Hans</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSMicrophoneUsageDescription</key><string>只在点击语音输入后录音，转写成可编辑的文字，不自动发送。</string>
+  <key>NSSpeechRecognitionUsageDescription</key><string>使用本机中文语音识别填写待办或问题。没有离线识别资源时将停止。</string>
   <key>NSAppTransportSecurity</key>
   <dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict>

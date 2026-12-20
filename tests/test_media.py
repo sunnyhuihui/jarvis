@@ -170,3 +170,26 @@ def test_recognition_capabilities_do_not_expose_paths_or_accept_fake_models(monk
     monkeypatch.setattr(media, "_vision", lambda: ["swift"])
     with pytest.raises(ValueError, match="50"):
         media.recognize(b"", range(51))
+
+
+@pytest.mark.parametrize("settings", [{}, {"demo": True}, {"read_only": True}])
+def test_dictation_is_only_an_editable_draft(e, settings, monkeypatch):
+    seen = []
+
+    def recognize(extension, data, *, dictation=False):
+        seen.append((extension, data, dictation))
+        return "[00:01–00:05] 明天十点\n\n[00:06–00:07] 提醒我开会。"
+
+    monkeypatch.setattr(media, "transcript", recognize)
+    audio = b"\x1aE\xdf\xa3" + bytes(400)
+    with local(e, **settings) as client:
+        path = "/api/dictate"
+        assert client.post(path, content=b"not-a-recording").status_code == 400
+        assert (
+            client.post(path, content=audio, headers={"origin": "https://example.org"}).status_code
+            == 403
+        )
+        assert client.post(path, content=audio * 11000).status_code == 413
+        assert client.post(path, content=audio).json() == {"text": "明天十点 提醒我开会。"}
+        assert seen == [(".webm", audio, True)]
+    assert not e.store.all() and not list(e.store.root.rglob("*"))

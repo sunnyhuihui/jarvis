@@ -31,7 +31,7 @@
 }
 .growth-overview {
   margin: 22px 0 28px;
-  background: linear-gradient(125deg, #f2f8f5, #f5f8fb);
+  background: linear-gradient(125deg, var(--night-paper, #f2f8f5), var(--night-paper, #f5f8fb));
   padding: 22px 26px;
   border-radius: 17px;
 }
@@ -41,11 +41,11 @@
   max-width: 760px;
   gap: 10px;
   font-size: 13px;
-  color: #67746e;
+  color: var(--muted);
 }
 .growth-total strong {
   font-size: 30px;
-  color: #19312b;
+  color: var(--night-mint, #19312b);
   font-weight: 570;
   letter-spacing: -1px;
 }
@@ -85,7 +85,7 @@
 }
 .growth small,
 .growth-label {
-  color: #6b7577;
+  color: var(--muted);
   font-size: 12px;
 }
 .growth-columns {
@@ -109,7 +109,7 @@
 }
 .growth h3 > svg {
   width: 17px;
-  color: #546560;
+  color: var(--night-label, #546560);
 }
 .growth summary {
   padding: 10px 0;
@@ -147,7 +147,7 @@
 }
 .growth-trend i + i {
   margin-top: 3px;
-  background: #d9e0dc;
+  background: var(--night-edge, #d9e0dc);
 }
 .growth-card,
 .growth-records,
@@ -163,7 +163,7 @@
   text-align: left;
   gap: 7px;
   padding: 8px 2px;
-  color: #3d4743;
+  color: var(--night-body-text, #3d4743);
   font-size: 13px;
 }
 .growth-links span:nth-child(2) {
@@ -190,13 +190,13 @@
 .growth a {
   font-size: 13px;
   margin-top: 13px;
-  color: #34735e;
+  color: var(--night-mint, #34735e);
   text-decoration: none;
 }
 .growth-help {
   margin-top: 24px;
   font-size: 13px;
-  color: #606864;
+  color: var(--night-label, #606864);
 }
 @media (max-width: 925px) {
   .growth-columns {

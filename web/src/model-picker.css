@@ -14,9 +14,9 @@
   padding: 0 9px;
   font-weight: 550;
   border-radius: 9px;
-  color: #44494e;
+  color: var(--night-body-text, #44494e);
   white-space: nowrap;
-  background: #f5f5f3;
+  background: var(--night-paper, #f5f5f3);
   min-width: 0;
 }
 .pick-trigger span,
@@ -34,11 +34,11 @@
 .pick-trigger:hover,
 .level-trigger:hover,
 .model-picker button[aria-expanded='true'] {
-  background: #ebebe9;
+  background: var(--night-hover, #ebebe9);
 }
 .level-trigger {
-  color: #7255b5;
-  background: #f5f2fc;
+  color: var(--night-iris, #7255b5);
+  background: var(--night-paper, #f5f2fc);
   flex: none;
 }
 .level-trigger i,
@@ -68,8 +68,8 @@
   position: fixed;
   left: 0;
   z-index: 12;
-  background: white;
-  border: 1px solid #e6e6e4;
+  background: var(--surface);
+  border: 1px solid var(--night-edge, #e6e6e4);
   box-shadow:
     0 16px 50px #191f2a18,
     0 2px 9px #191f2a0d;
@@ -78,7 +78,7 @@
   padding: 6px;
   max-height: min(480px, 65vh);
   font-size: 14px;
-  color: #292c30;
+  color: var(--night-ink, #292c30);
 }
 .model-search,
 .model-group,
@@ -89,14 +89,14 @@
 }
 .model-search {
   padding: 9px 7px 11px;
-  color: #858a8d;
+  color: var(--muted);
   margin: 0 5px 3px;
   border-bottom: 1px solid var(--line);
 }
 .model-search input {
   flex: 1;
   font: inherit;
-  color: #292c30;
+  color: var(--night-ink, #292c30);
   outline: none;
 }
 .model-filters {
@@ -108,13 +108,13 @@
 .model-filters button {
   flex: auto;
   font-size: 12px;
-  color: #61666b;
+  color: var(--night-label, #61666b);
   border-radius: 7px;
   padding: 4px 3px;
 }
 .model-filters button[aria-pressed='true'] {
-  background: #fcebe4;
-  color: #b64b23;
+  background: var(--night-ember-soft, #fcebe4);
+  color: var(--night-ember, #b64b23);
   font-weight: 550;
 }
 .model-rows,
@@ -127,8 +127,8 @@
 .model-group {
   position: sticky;
   top: 0;
-  background: white;
-  color: #6f757b;
+  background: var(--surface);
+  color: var(--muted);
   padding: 9px 10px 5px;
   font-weight: 590;
   font-size: 12px;
@@ -151,11 +151,11 @@
 .model-row[aria-checked='true'],
 .level-steps [aria-checked='true'] {
   font-weight: 570;
-  background: #f3f4f4;
+  background: var(--night-paper, #f3f4f4);
 }
 .model-menu button:hover,
 .model-menu button:focus-visible {
-  background: #edeeee;
+  background: var(--night-hover, #edeeee);
   outline-offset: -2px;
 }
 .model-menu .picked,
@@ -164,7 +164,7 @@
   flex: none;
 }
 .picked {
-  color: #0a9374;
+  color: var(--night-mint, #0a9374);
 }
 .model-menu footer:not(:empty) {
   border-top: 1px solid var(--line);
@@ -174,12 +174,12 @@
 .model-menu footer button {
   font-size: 13px;
   padding-inline: 7px;
-  color: #4a4f54;
+  color: var(--night-body-text, #4a4f54);
 }
 .model-menu [role='switch'] i {
   width: 29px;
   height: 17px;
-  background: #d4d7db;
+  background: var(--night-edge, #d4d7db);
   margin-left: auto;
   border-radius: 10px;
   padding: 2px;
@@ -189,7 +189,7 @@
   display: block;
   width: 13px;
   height: 13px;
-  background: white;
+  background: var(--surface);
   border-radius: 50%;
   box-shadow: 0 1px 3px #0002;
 }
@@ -207,7 +207,7 @@
 }
 .level-head svg,
 .step-bars {
-  color: #7d60cc;
+  color: var(--night-iris, #7d60cc);
 }
 .level-head span {
   font-size: 12px;
@@ -218,26 +218,26 @@
   margin: 10px 10px 12px;
   height: 7px;
   border-radius: 20px;
-  background: #eeedf3;
+  background: var(--night-hover, #eeedf3);
 }
 .level-scale div {
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(100deg, #225de5, #8875fc 55%, #ad62e6);
+  background: linear-gradient(100deg, #225de5, var(--night-blue-soft, #8875fc) 55%, #ad62e6);
 }
 .step-bars {
   min-width: 25px;
 }
 .model-menu p {
   font-size: 12px;
-  color: #767a80;
+  color: var(--muted);
   margin: 9px 10px 7px;
 }
 .model-menu.levels {
   width: min(296px, 100vw - 24px);
 }
 .model-menu.levels .picked {
-  color: #7854cc;
+  color: var(--night-iris, #7854cc);
 }
 @media (max-width: 640px) {
   .model-picker {
@@ -259,8 +259,8 @@
   }
 }
 .model-row .vision-badge {
-  color: #26715a;
-  background: #eaf6f0;
+  color: var(--night-mint, #26715a);
+  background: var(--night-hover, #eaf6f0);
   padding: 2px 6px;
   font-size: 11px;
   border-radius: 5px;

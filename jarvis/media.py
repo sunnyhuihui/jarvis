@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -67,6 +68,8 @@ def _run(command, data, timeout):
         raise ValueError("本机识别不可用或超时，请检查组件或拆分资料。") from None
     finally:
         _BUSY.release()
+    if result.returncode == 3 and "--dictate" in command:
+        raise ValueError("请将每次语音输入控制在一分钟以内。")
     if result.returncode == 3:
         raise ValueError("录音超过 30 分钟，请拆分后导入。")
     if result.returncode:
@@ -89,12 +92,30 @@ def recognize(data, pages=()):
     raise ValueError("文字识别结果异常，请检查原件。")
 
 
-def transcript(ext, data):
+def transcript(ext, data, *, dictation=False):
     path = _model()
     if not path:
         raise ValueError("语音转写需要 voice 扩展与本机 Whisper 模型，请先配置。")
     worker = Path(__file__).with_name("voice.py").resolve()
-    result = _run([sys.executable, "-I", str(worker), ext, str(path)], data, 360)
+    command = [sys.executable, "-I", str(worker), ext, str(path)]
+    if dictation:
+        command.append("--dictate")
+    result = _run(command, data, 60 if dictation else 360)
     if not result.strip():
         raise ValueError("未识别到清晰语音，请核对原录音。")
     return result
+
+
+def dictate(data):
+    """One short recording. No paths, imported files, persisted audio, or automatic submission."""
+    if data.startswith(b"\x1aE\xdf\xa3"):
+        ext = ".webm"
+    elif data[4:8] == b"ftyp":
+        ext = ".m4a"
+    elif data.startswith(b"RIFF") and data[8:12] == b"WAVE":
+        ext = ".wav"
+    else:
+        raise ValueError("录音格式不支持，请用麦克风重新输入。")
+    result = transcript(ext, data, dictation=True)
+    text = re.sub(r"(?m)^\[\d\d:\d\d–\d\d:\d\d\]\s*", "", result)
+    return " ".join(text.split())

@@ -47,11 +47,35 @@ def check(config_file, settings, *, should_pass=True):
 
 with TemporaryDirectory(prefix="jarvis-desktop-") as root:
     test = Path(root).resolve()
+    native = test / "check-native"
+    subprocess.run(
+        [
+            "xcrun",
+            "swiftc",
+            *(
+                ROOT / "macos" / name
+                for name in (
+                    "Checks.swift",
+                    "Service.swift",
+                    "Reminders.swift",
+                    "MacActions.swift",
+                    "MacRun.swift",
+                    "ScreenReader.swift",
+                )
+            ),
+            "-o",
+            native,
+        ],
+        check=True,
+        timeout=120,
+    )
+    subprocess.run([native], check=True, timeout=20)
     if APP.suffix == ".zip":
         # Exercise the real installer under a disposable home, including legacy layout migration.
         target = install(APP, test)
         info = plistlib.loads((target / "Contents/Info.plist").read_bytes())
         version = info["CFBundleShortVersionString"]
+        assert info["NSMicrophoneUsageDescription"] and info["NSSpeechRecognitionUsageDescription"]
         assert info["CFBundleIdentifier"] == BUNDLE
         assert info["CFBundleName"] == info["CFBundleDisplayName"] == target.stem == f"Jarvis {version}"
         old = target.parent / f"Jarvis-{version}"

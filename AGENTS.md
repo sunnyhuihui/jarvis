@@ -8,6 +8,10 @@
 
 | 排查关键词 | 首先检查 | 主要回归文件（位于 tests/） |
 | --- | --- | --- |
+| Mac 连续操作、停止、窗口与截图 | web/src/Desktop.tsx、macos/WorkspaceBridge.swift、macos/MacRun.swift、macos/ScreenReader.swift | web/tests/mac.test.mjs、macos/Checks.swift、macos/test.py |
+| 批量添加、智能排期、晨晚报 | jarvis/planner.py、web/src/DayPlan.tsx、web/src/intent.ts | test_dayplan.py、web/tests/dayplan.test.mjs |
+| 待办、定时任务、项目交接 | jarvis/planner.py、jarvis/mcp_server.py、web/src/Agenda.tsx、web/src/Assistant.tsx | test_planner.py、web/tests/intent.test.mjs |
+| 语音输入、通知和 Mac 操作 | web/src/Voice.tsx、web/src/Desktop.tsx、macos/WorkspaceBridge.swift、macos/Reminders.swift、macos/MacActions.swift | test_media.py、macos/test.py、macos/Checks.swift |
 | 换模型没有直接依据 | web/src/useChat.ts → jarvis/api.py → jarvis/models.py | test_conversations.py、test_models.py |
 | 知识库计数、项目追问 | jarvis/assistant.py、jarvis/memory.py | test_assistant.py、test_recall.py |
 | 流式会话历史 | web/src/Chat.tsx、jarvis/conversations.py | test_conversations.py |

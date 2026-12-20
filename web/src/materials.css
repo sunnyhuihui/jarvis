@@ -2,7 +2,7 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-  color: #292e30;
+  color: var(--night-ink, #292e30);
   font-size: 14px;
   min-height: 0;
   min-width: 0;
@@ -37,8 +37,8 @@
   gap: 18px;
 }
 .material-search label {
-  border: 1px solid #dcdfdf;
-  color: #7d8587;
+  border: 1px solid var(--night-edge, #dcdfdf);
+  color: var(--muted);
   border-radius: 11px;
   padding: 0 14px;
   height: 43px;
@@ -48,7 +48,7 @@
 .material-search input {
   flex: 1;
   min-width: 0;
-  color: #23272b;
+  color: var(--night-ink, #23272b);
   background: transparent;
   outline: 0;
 }
@@ -57,14 +57,14 @@
   box-shadow: 0 0 0 3px #fa713117;
 }
 .model-signal {
-  color: #687175;
+  color: var(--muted);
   font-size: 13px;
   gap: 6px;
   padding: 8px 0;
   flex: none;
 }
 .model-signal.ready {
-  color: #247861;
+  color: var(--night-mint, #247861);
 }
 .model-signal:hover {
   color: var(--accent);
@@ -83,29 +83,29 @@
   padding: 6px 12px;
   font-size: 13px;
   font-weight: 550;
-  color: #666d70;
+  color: var(--muted);
   border-radius: 8px;
 }
 .material-types span {
-  color: #888e91;
+  color: var(--muted);
   font-size: 12px;
   font-weight: 400;
 }
 .material-types button:hover,
 .material-view .icon[aria-pressed='true'] {
-  background: #f3f4f3;
-  color: #252c2f;
+  background: var(--night-paper, #f3f4f3);
+  color: var(--night-ink, #252c2f);
 }
 .material-types button[aria-pressed='true'] {
-  color: #c34614;
-  background: #fff0e9;
+  color: var(--night-ember, #c34614);
+  background: var(--night-ember-soft, #fff0e9);
 }
 .material-types button[aria-pressed='true'] span {
   color: inherit;
 }
 .material-view {
   gap: 3px;
-  color: #71777b;
+  color: var(--muted);
 }
 .material-view label {
   display: flex;
@@ -128,7 +128,7 @@
 }
 .material-progress {
   font-size: 13px;
-  color: #687172;
+  color: var(--muted);
   flex-wrap: wrap;
   margin: 2px 0 18px;
 }
@@ -165,9 +165,9 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  border: 1px solid #e4e6e6;
+  border: 1px solid var(--night-edge, #e4e6e6);
   border-radius: 14px;
-  background: #fff;
+  background: var(--surface);
   box-shadow: 0 2px 4px #36424e04;
   transition:
     border-color 0.15s,
@@ -175,7 +175,7 @@
 }
 .material:hover,
 .material:focus-within {
-  border-color: #c4c9ca;
+  border-color: var(--night-edge, #c4c9ca);
   box-shadow: 0 3px 10px #3136370a;
 }
 .material.selected {
@@ -201,7 +201,7 @@
   aspect-ratio: 1.78;
   min-height: 0;
   overflow: hidden;
-  background: linear-gradient(135deg, #f0f4fa, #f7f9fb);
+  background: linear-gradient(135deg, var(--night-paper, #f0f4fa), var(--night-paper, #f7f9fb));
 }
 .material-cover .thumb {
   width: 100%;
@@ -212,13 +212,13 @@
   object-fit: contain;
 }
 .material.audio .material-cover {
-  background: #f3f2fa;
+  background: var(--night-paper, #f3f2fa);
 }
 .material-cover > span:not(.thumb) {
   display: flex;
   align-items: center;
   gap: 5px;
-  color: #477499;
+  color: var(--night-blue, #477499);
   position: absolute;
   top: 15px;
   left: 15px;
@@ -227,14 +227,14 @@
     monospace;
 }
 .material.audio .material-cover > span {
-  color: #7971a9;
+  color: var(--night-blue, #7971a9);
 }
 .material-cover p {
   position: absolute;
   inset: 49px 16px auto;
   font-size: 13px;
   line-height: 1.8;
-  color: #596572;
+  color: var(--night-blue, #596572);
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
@@ -257,11 +257,11 @@
 .material-meta small {
   display: block;
   font-size: 12px;
-  color: #777e80;
+  color: var(--muted);
   margin-top: 4px;
 }
 .material-meta .visual-hit {
-  color: #247861;
+  color: var(--night-mint, #247861);
 }
 .material-meta p {
   margin-top: 6px;
@@ -270,7 +270,7 @@
   -webkit-box-orient: vertical;
   font-size: 12px;
   line-height: 1.65;
-  color: #5e676d;
+  color: var(--night-label, #5e676d);
   overflow-wrap: anywhere;
   overflow: hidden;
 }
@@ -279,7 +279,7 @@
   display: none;
 }
 .material-extra {
-  color: #717b7d;
+  color: var(--muted);
   font-size: 12px;
   padding: 0 14px 8px;
   gap: 7px;
@@ -302,9 +302,9 @@
   right: 11px;
   width: 21px;
   height: 21px;
-  background: #ffffffec;
+  background: var(--glass);
   color: white;
-  border: 1px solid #b8bfc4;
+  border: 1px solid var(--night-edge, #b8bfc4);
   border-radius: 7px;
   font-size: 12px;
   font-weight: 650;
@@ -322,9 +322,9 @@
   border-top: 1px solid var(--line);
   flex-wrap: wrap;
   padding: 14px clamp(22px, 3.4vw, 56px);
-  background: white;
+  background: var(--surface);
   font-size: 13px;
-  color: #71797a;
+  color: var(--muted);
   min-height: 68px;
 }
 .material-actions > span {
@@ -340,10 +340,10 @@
   max-width: min(160px, 100%);
   padding: 4px 8px;
   border-radius: 6px;
-  background: #f2f4f3;
+  background: var(--night-paper, #f2f4f3);
   gap: 6px;
   font-size: 12px;
-  color: #465050;
+  color: var(--night-body-text, #465050);
 }
 .material-basket button span {
   white-space: nowrap;
@@ -355,13 +355,13 @@
   align-items: center;
   flex-direction: column;
   gap: 10px;
-  color: #80868a;
+  color: var(--muted);
   text-align: center;
   padding: 13vh 10px;
 }
 .material-empty strong {
   font-size: 16px;
-  color: #424748;
+  color: var(--night-body-text, #424748);
 }
 .material-empty small {
   font-size: 13px;
@@ -379,7 +379,7 @@
   background: var(--paper);
 }
 .material-list .material.selected {
-  background: #fffbf8;
+  background: var(--night-surface, #fffbf8);
 }
 .material-list .material-main {
   flex-direction: row;
@@ -423,7 +423,7 @@
     top: 10px;
     right: 42px;
     border-radius: 7px;
-    background: #ffffffec;
+    background: var(--glass);
     padding: 3px 7px;
     box-shadow: var(--shadow);
   }
@@ -449,25 +449,25 @@
 }
 .material-links > div {
   font-size: 13px;
-  color: #656e72;
+  color: var(--muted);
 }
 .material-links > div:first-child button {
   color: var(--accent);
 }
 .material-link {
-  background: #f8f9f8;
+  background: var(--night-paper, #f8f9f8);
   border-radius: 9px;
   padding: 4px 8px;
   margin-top: 5px;
 }
 .material-link > button:first-child {
   flex: 1;
-  color: #303a41;
+  color: var(--night-body-text, #303a41);
   justify-content: flex-start;
   min-height: 33px;
 }
 .material-link small {
-  color: #9e5418;
+  color: var(--night-ember, #9e5418);
   font-size: 12px;
 }
 .material-link > button:first-child:hover {
@@ -510,7 +510,7 @@
   min-width: 0;
 }
 .link-options small {
-  color: #6c7278;
+  color: var(--muted);
   font-size: 12px;
   font-weight: 400;
   margin-top: 3px;

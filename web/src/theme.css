@@ -1,0 +1,181 @@
+:root {
+  color-scheme: light;
+  --ink: #272929;
+  --body-text: #40454b;
+  --label: #555d64;
+  --surface: #fff;
+  --canvas: #fdfdfc;
+  --glass: #ffffffe8;
+  --muted: #686e75;
+  --warm: #fff0e7;
+  --ember: #b3461b;
+  --mint: #297b63;
+  --soft-green: #ecf7f1;
+  --line-strong: #d9dcd9;
+  --raised: #fff;
+  --dawn: #fff8f2;
+  --twilight: #fff3ea;
+  --orbit: #ed906a;
+  --card-shadow: 0 2px 6px #211a1110;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ink: #f0f1f4;
+  --body-text: #dcdee4;
+  --label: #c2c6cf;
+  --muted: #a2a8b3;
+  --line: #32363d;
+  --line-strong: #454a53;
+  --paper: #21242b;
+  --surface: #191b20;
+  --raised: #252830;
+  --canvas: #16191e;
+  --glass: #202329f1;
+  --accent: #ff8758;
+  --hover: #2d313a;
+  --warm: #422c25;
+  --ember: #ffa176;
+  --soft-green: #1b382f;
+  --mint: #7dd8b6;
+  --shadow: 0 1px 5px #090b0e51;
+  --card-shadow: 0 2px 7px #06060855;
+  --dawn: #272637;
+  --twilight: #302735;
+  --orbit: #dc9d99;
+  --night-surface: var(--surface);
+  --night-muted: var(--muted);
+  --night-ink: var(--ink);
+  --night-body-text: var(--body-text);
+  --night-label: var(--label);
+  --night-hover: var(--hover);
+  --night-grid: #32363c;
+  --night-paper: var(--paper);
+  --night-edge: #41464e;
+  --night-tint-edge: #83513b;
+  --night-ember: var(--ember);
+  --night-mint: var(--mint);
+  --night-gold: #f3cd88;
+  --night-blue: #93c5ff;
+  --night-iris: #c4b1ff;
+  --night-rose: #ff9eaa;
+  --night-ember-soft: #412c26;
+  --night-gold-soft: #382d25;
+  --night-blue-soft: #213049;
+  --night-mint-soft: var(--soft-green);
+}
+html,
+body {
+  background: var(--surface);
+}
+[data-theme='dark'] .btn.primary,
+[data-theme='dark'] .compose-send:not(:disabled) {
+  background: #c94e20;
+  border-color: #ed7847;
+  color: #fff;
+}
+[data-theme='dark'] .btn.primary:hover,
+[data-theme='dark'] .compose-send:not(:disabled):hover {
+  background: #b74318;
+}
+[data-theme='dark'] .composer {
+  background: var(--raised);
+}
+[data-theme='dark'] .composer:focus-within {
+  box-shadow: 0 0 0 3px #e579421a;
+}
+[data-theme='dark'] dialog {
+  background: var(--paper);
+  box-shadow: 0 30px 95px #05050999;
+}
+[data-theme='dark'] dialog::backdrop {
+  background: #07080b83;
+}
+[data-theme='dark'] .popup {
+  background: var(--raised);
+}
+[data-theme='dark'] .model-logo[src*='codex'],
+[data-theme='dark'] .model-logo[src*='openai'],
+[data-theme='dark'] .model-logo[src*='grok'] {
+  filter: invert(1);
+}
+[data-theme='dark'] .vertex text {
+  fill: var(--body-text);
+}
+[data-theme='dark'] .network g:focus-visible text,
+[data-theme='dark'] .vertex:hover text {
+  fill: var(--ink);
+}
+[data-theme='dark'] .vertex circle[stroke='white'],
+[data-theme='dark'] .evidence-map circle[stroke='white'] {
+  stroke: var(--canvas);
+}
+[data-theme='dark'] .network path[stroke='#939ba7'],
+[data-theme='dark'] .evidence-map line[stroke='#e3e5e7'] {
+  stroke: var(--line-strong);
+}
+[data-theme='dark'] .evidence-map circle[fill='#c8cdd2'] {
+  fill: #5d6573;
+}
+.appearance {
+  position: relative;
+  display: flex;
+}
+.appearance .popup {
+  z-index: 21;
+  top: calc(100% + 7px);
+  right: 0;
+  width: 148px;
+  position: absolute;
+}
+.appearance .popup button {
+  justify-content: flex-start;
+}
+.appearance .popup svg:first-child {
+  margin: 0;
+  color: var(--label);
+}
+.appearance .popup button[aria-pressed='true'],
+.appearance .popup button[aria-pressed='true'] svg {
+  color: var(--ember);
+}
+.bell-button {
+  position: relative;
+}
+.bell-button b {
+  position: absolute;
+  top: 1px;
+  right: -1px;
+  min-width: 15px;
+  padding: 0 3px;
+  line-height: 15px;
+  border-radius: 10px;
+  background: #c44619;
+  color: white;
+  font-size: 10px;
+}
+.local-intent {
+  color: var(--ember);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 2px 0;
+}
+.local-intent button {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.local-intent button:hover {
+  color: var(--ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

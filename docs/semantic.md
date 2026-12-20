@@ -6,7 +6,7 @@
 
 ## 启用
 
-Jarvis 默认只做词项检索。语义检索需要额外安装 Python 依赖，并在启动时明确指定本机模型目录。使用已发布的安装包时，在已激活的虚拟环境中安装 [Release](https://github.com/sunnyhuihui/jarvis/releases/tag/v0.15.0) 里的 wheel，选择 `[mcp,crypto,semantic]` 扩展。
+Jarvis 默认只做词项检索。语义检索需要额外安装 Python 依赖，并在启动时明确指定本机模型目录。使用已发布的安装包时，在已激活的虚拟环境中安装 [Release](https://github.com/sunnyhuihui/jarvis/releases) 里的 wheel，选择 `[mcp,crypto,semantic]` 扩展。
 
 从源码运行时，按[快速开始](../README.md#快速开始)中的源码步骤构建前端，在项目根目录执行以下命令。
 

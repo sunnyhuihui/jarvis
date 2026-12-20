@@ -26,7 +26,7 @@ xcrun swift Icon.swift "$stage/Jarvis.iconset"
 iconutil -c icns "$stage/Jarvis.iconset" -o "$app/Contents/Resources/Jarvis.icns"
 for arch in arm64 x86_64; do
     xcrun swiftc -O -target "$arch-apple-macosx13.0" "$root/jarvis/Recognize.swift" -o "$stage/ocr-$arch"
-    xcrun swiftc -O -target "$arch-apple-macosx13.0" main.swift Service.swift -o "$stage/$arch"
+    xcrun swiftc -O -target "$arch-apple-macosx13.0" main.swift Service.swift Dictation.swift MacActions.swift MacRun.swift ScreenReader.swift Reminders.swift WorkspaceBridge.swift -o "$stage/$arch"
 done
 xcrun lipo -create "$stage/arm64" "$stage/x86_64" -output "$app/Contents/MacOS/Jarvis"
 xcrun lipo -create "$stage/ocr-arm64" "$stage/ocr-x86_64" -output "$app/Contents/Helpers/Recognize"

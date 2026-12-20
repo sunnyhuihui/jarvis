@@ -2,9 +2,9 @@
   max-width: 1130px;
   margin: auto;
   padding: 30px clamp(24px, 4vw, 64px) 90px;
-  --ink: #2b3030;
-  --secondary: #646d70;
-  --green: #237860;
+  --ink: var(--night-ink, #2b3030);
+  --secondary: var(--night-muted, #646d70);
+  --green: var(--night-mint, #237860);
   color: var(--ink);
 }
 .gov small {
@@ -58,9 +58,9 @@
 .gov-overview {
   justify-content: space-between;
   padding: 23px 27px;
-  border: 1px solid #e5e5df;
+  border: 1px solid var(--night-edge, #e5e5df);
   border-radius: 16px;
-  background: linear-gradient(105deg, #f8f9f6, #fffdfa);
+  background: linear-gradient(105deg, var(--night-paper, #f8f9f6), var(--night-surface, #fffdfa));
   gap: 24px;
   flex-wrap: wrap;
 }
@@ -103,7 +103,7 @@
 }
 .gov summary {
   font-size: 12px;
-  color: #68706d;
+  color: var(--muted);
   width: fit-content;
   margin-top: 7px;
 }
@@ -150,8 +150,8 @@
   font-variant-numeric: tabular-nums;
 }
 .gov-tabs button[aria-pressed='true'] span {
-  background: #fff1e9;
-  color: #bd4c21;
+  background: var(--night-ember-soft, #fff1e9);
+  color: var(--night-ember, #bd4c21);
 }
 .gov-tabs .icon {
   margin-left: auto;
@@ -173,16 +173,16 @@
   padding: 14px;
   border: 1px solid var(--line);
   border-radius: 11px;
-  color: #777d7d;
+  color: var(--muted);
   cursor: pointer;
 }
 .gov-rules label.on {
-  background: #fffaf6;
-  border-color: #f4d3bf;
-  color: #414444;
+  background: var(--night-paper, #fffaf6);
+  border-color: var(--night-tint-edge, #f4d3bf);
+  color: var(--night-body-text, #414444);
 }
 .gov-rules label.on svg {
-  color: #d35227;
+  color: var(--night-ember, #d35227);
 }
 .gov-rules span {
   font-size: 13px;
@@ -213,7 +213,7 @@
 }
 .gov-filter button:hover,
 .gov-filter button[aria-pressed='true'] {
-  color: #262929;
+  color: var(--ink);
   background: var(--hover);
 }
 .gov-bulk small {
@@ -224,11 +224,11 @@
 }
 .gov-line {
   padding: 15px 4px;
-  border-bottom: 1px solid #efefec;
+  border-bottom: 1px solid var(--night-edge, #efefec);
 }
 .gov-line:hover,
 .gov-line.picked {
-  background: #fbfbf9;
+  background: var(--night-paper, #fbfbf9);
 }
 .gov-open {
   text-align: left;
@@ -237,7 +237,7 @@
   align-self: stretch;
 }
 .gov-open > svg {
-  color: #989c9c;
+  color: var(--muted);
   flex-shrink: 0;
 }
 .gov-main {
@@ -255,19 +255,19 @@
 .gov-main p {
   font-size: 13px;
   margin-top: 7px;
-  color: #515959;
+  color: var(--night-label, #515959);
 }
 .gov-scope {
   max-width: 16%;
-  color: #6a7373;
+  color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 12px;
 }
 .gov-label {
-  color: #40716a;
-  background: #edf6f1;
+  color: var(--night-mint, #40716a);
+  background: var(--night-paper, #edf6f1);
   padding: 4px 8px;
   font-size: 12px;
   border-radius: 6px;
@@ -277,12 +277,12 @@
   flex: none;
 }
 .gov-label.review {
-  color: #a85627;
-  background: #fff1e5;
+  color: var(--night-ember, #a85627);
+  background: var(--night-ember-soft, #fff1e5);
 }
 .gov-label.automatic {
-  color: #4e607f;
-  background: #eff3fa;
+  color: var(--night-blue, #4e607f);
+  background: var(--night-paper, #eff3fa);
 }
 .gov-empty {
   padding: 60px 10px;
@@ -298,7 +298,7 @@
 }
 .gov-done {
   margin-top: 14px;
-  background: #eff8f3;
+  background: var(--night-paper, #eff8f3);
   color: var(--green);
   border-radius: 9px;
   padding: 10px 14px;
@@ -405,18 +405,18 @@
   gap: 8px;
   align-items: center;
   justify-content: space-between;
-  color: #656b69;
+  color: var(--night-label, #656b69);
   font-size: 12px;
 }
 .gov-coverage b {
   font-weight: 550;
-  color: #34423c;
+  color: var(--night-body-text, #34423c);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .gov-coverage > div > div {
   height: 4px;
-  background: #eff0ee;
+  background: var(--night-hover, #eff0ee);
   border-radius: 4px;
   margin-top: 7px;
 }
@@ -444,8 +444,8 @@
   gap: 12px;
 }
 .media-health {
-  background: #f1f7f6;
-  border: 1px solid #deebe9;
+  background: var(--night-paper, #f1f7f6);
+  border: 1px solid var(--night-edge, #deebe9);
   border-radius: 13px;
   color: var(--green);
   padding: 14px 17px;
@@ -460,7 +460,7 @@
 }
 .media-health .btn {
   flex: none;
-  color: #236954;
+  color: var(--night-mint, #236954);
   height: 32px;
 }
 .media-count {
@@ -490,7 +490,7 @@
   color: var(--green);
 }
 .media-items .failed small {
-  color: #ae4525;
+  color: var(--night-ember, #ae4525);
 }
 
 .inspect-head,
@@ -506,7 +506,7 @@
   padding: 16px;
   border-radius: 12px;
   flex-wrap: wrap;
-  background: #f6f7f7;
+  background: var(--night-paper, #f6f7f7);
 }
 .inspect-head > svg {
   color: var(--green);
@@ -515,10 +515,10 @@
   min-width: min(220px, 100%);
 }
 .inspect-head select {
-  background: white;
+  background: var(--surface);
 }
 .inspect-row > svg {
-  color: #989c9c;
+  color: var(--muted);
 }
 .inspect-note,
 .merge-limit {
@@ -544,8 +544,8 @@
   margin: 12px 0;
 }
 .compare .columns mark {
-  color: #9d3c13;
-  background: #ffebd9;
+  color: var(--night-ember, #9d3c13);
+  background: var(--night-gold-soft, #ffebd9);
   border-radius: 4px;
   padding: 3px 0;
 }
@@ -568,7 +568,7 @@
   min-width: 0;
   font: inherit;
   line-height: 1.6;
-  background: white;
+  background: var(--surface);
 }
 .merge-draft select {
   max-width: 70%;

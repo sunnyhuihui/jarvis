@@ -214,6 +214,13 @@ export function Dot({ id }: { id: Cat }) {
   return <i className="dot" style={{ background: categories[id].color }} />
 }
 
+export function briefText(text: string) {
+  return text
+    .replace(/\[\[([^|\]]+\|)?(.*?)\]\]/g, '$2')
+    .replace(/(^|\s)#{1,6} /g, ' ')
+    .trim()
+}
+
 export const agentName = (id?: string) =>
   id === 'codex'
     ? 'Codex'
