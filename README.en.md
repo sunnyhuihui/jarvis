@@ -1,6 +1,7 @@
-<p align="center"><img src="docs/cover.svg" alt="Jarvis · Markdown memory for you and your AI agents" width="100%"></p>
+<p align="center"><img src="web/public/jarvis.svg" alt="Jarvis" width="150"></p>
+<h1 align="center">Jarvis</h1>
 
-<p align="center"><a href="README.md">简体中文</a> · <a href="#quick-start">Quick start</a> · <a href="#connect-an-agent">Connect an agent</a> · <a href="#try-it-from-source">Build from source</a> · <a href="https://github.com/sunnyhuihui/jarvis/releases/tag/v0.15.0">Releases</a></p>
+<p align="center"><a href="README.md">简体中文</a> · <a href="#quick-start">Quick start</a> · <a href="#connect-an-agent">Connect an agent</a> · <a href="#try-it-from-source">Build from source</a> · <a href="https://github.com/sunnyhuihui/jarvis/releases/tag/v0.18.0">Releases</a></p>
 
 ## I built the part of Jarvis I wanted most
 
@@ -11,6 +12,28 @@ That’s a simple thing to ask an assistant. Try saying it in a fresh chat, espe
 Watching *Iron Man*, I always wanted to be able to pick up a conversation with Jarvis right where I left off. I liked the idea of Obsidian’s local files, links and graph, but I never got comfortable with the routine of organizing notes. So I built my own take on **Obsidian + an LLM**. The notes live on my computer, and the assistants I choose can work from the same Markdown files.
 
 ![Graph of fictional product, engineering, reading and daily-life notes](docs/graph.png)
+
+## Work across Mac apps in 0.18.0
+
+Type “打开日历，然后打开下载文件夹，最后让 Safari 和 Jarvis 分屏” to open Calendar and Downloads, then tile Safari next to Jarvis. Edit and reorder up to six steps. Review the complete list in a native confirmation sheet. The floating Stop button cancels remaining steps. Actions already requested from macOS cannot be undone automatically.
+
+![Review a three-step sequence in the Mac app](docs/mac-actions.png)
+
+Open **个人助理 → 操作 Mac → 窗口与截图** to select a single window on macOS 14 or later, or choose a screenshot on macOS 13 or later. By default, Vision reads the text locally. Select lines to draft private tasks or a question. Choose **带图提问** to preview the entire frame and explicitly attach it to a chat draft. Review the recipient and image settings before sending. [Mac controls and privacy](docs/assistant.md#操作-mac)
+
+## Plan your day in 0.17.0
+
+Preview a list of tasks from spoken Chinese or pasted lines. Jarvis proposes open times around existing reminders, including recurring items from other projects. Select which suggestions to apply. Open a morning or evening brief at any time, or opt in to scheduled reminders. Five sidebar entries group the existing pages without changing their URLs.
+
+Jarvis runs on a single Mac. The desktop app starts a local Python service bound to loopback. Markdown notes stay in your vault. Embedded SQLite databases hold conversations and your agenda separately. You do not need a hosted server or a separate database process.
+
+![Assistant in dark mode with a fictional project](docs/assistant-dark.png)
+
+- Open **个人助理**, type or dictate “明天下午三点提醒我开会”, check the time and project, then save. Times use UTC+8. The bell lets you opt in to Mac notifications with generic text. Schedule local project counts and knowledge health checks without an LLM.
+- Use **交接** to pass the project scope to another assistant. The `project_brief` tool returns current evidence and only those unfinished tasks you explicitly share.
+- Dictation produces an editable draft. The desktop app asks before opening a listed app, opening a folder, searching for files or tiling windows. It does not grant an agent general control of the Mac.
+
+See the [assistant guide](docs/assistant.md) for storage, limits and permissions.
 
 ## Find a picture and compare documents in 0.15.0
 
@@ -54,13 +77,13 @@ The optional [macOS desktop preview](docs/desktop.md) requires macOS 13+ and a m
 
 ## Quick start
 
-Use Python 3.11 or later on Linux or macOS. Download the [v0.15.0 release bundle](https://github.com/sunnyhuihui/jarvis/releases/download/v0.15.0/Jarvis-0.15.0-release.zip), extract it and open the directory containing `SHA256SUMS`. The commands below verify the files and install the web client, MCP and encrypted backups. You can also [build from source](#try-it-from-source).
+Use Python 3.11 or later on Linux or macOS. Download the [v0.18.0 release bundle](https://github.com/sunnyhuihui/jarvis/releases/download/v0.18.0/Jarvis-0.18.0-release.zip), extract it and open the directory containing `SHA256SUMS`. The commands below verify the files and install the web client, MCP and encrypted backups. You can also [build from source](#try-it-from-source).
 
 ```sh
 shasum -a 256 -c SHA256SUMS
 python3 -m venv "$HOME/.jarvis-env"
 source "$HOME/.jarvis-env/bin/activate"
-python -m pip install './jarvis_local_kb-0.15.0-py3-none-any.whl[mcp,crypto]'
+python -m pip install './jarvis_local_kb-0.18.0-py3-none-any.whl[mcp,crypto]'
 jarvis demo --open
 ```
 

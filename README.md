@@ -1,7 +1,8 @@
-<p align="center"><img src="docs/cover.svg" alt="Jarvis · 你和 AI 助手共用的本地 Markdown 知识库" width="100%"></p>
+<p align="center"><img src="web/public/jarvis.svg" alt="Jarvis" width="150"></p>
+<h1 align="center">Jarvis</h1>
 
 <p align="center">
-  <a href="https://github.com/sunnyhuihui/jarvis/releases/tag/v0.15.0"><img src="https://img.shields.io/badge/release-v0.15.0-e96132" alt="v0.15.0"></a>
+  <a href="https://github.com/sunnyhuihui/jarvis/releases/tag/v0.18.0"><img src="https://img.shields.io/badge/release-v0.18.0-e96132" alt="v0.18.0"></a>
   <a href="https://github.com/sunnyhuihui/jarvis/actions/workflows/ci.yml"><img src="https://github.com/sunnyhuihui/jarvis/actions/workflows/ci.yml/badge.svg?branch=main" alt="Verify Jarvis"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3971a5" alt="Python 3.11+">
   <a href="docs/agents.md"><img src="https://img.shields.io/badge/MCP-stdio-7764b5" alt="MCP over stdio"></a>
@@ -25,13 +26,37 @@
 
 ![临时演示库里的项目、学习、代码和生活笔记自动连成知识图谱](docs/graph.png)
 
+## 0.18.0 · 让 Jarvis 帮你操作 Mac
+
+输入「先打开日历，然后打开下载文件夹，最后让 Safari 和 Jarvis 分屏」。Jarvis 会把动作按顺序列出来。你可以修改目标、调序或删掉某一步，核对后在 Mac 上确认。运行时点浮窗的「停止」即可取消后续步骤。
+
+![核对一次跨应用操作的顺序和分屏目标](docs/mac-actions.png)
+
+在「个人助理 → 操作 Mac → 窗口与截图」里，可以选一个窗口或一张截图。默认在本机识别文字，选中几行就能生成私人待办或问答草稿。想问界面布局或图表细节时，选择「带图提问」，预览后决定是否附上完整画面。[操作说明和隐私范围](docs/assistant.md#操作-mac)
+
+## 0.17.0 · 把一句话排进日程
+
+在快速添加栏输入「明天九点写提纲，十点半开会，下午三点校对」。预览中可以逐项修改、移除和检查时间。已有未排期的待办，点「智能排期」找空档。「晨晚报」可随时查看，要定时收到提醒再订阅。
+
+侧栏保留五个入口。在「知识库」下切换笔记、资料、图谱和分类，在「智能整理」里处理助手建议，在「长期记忆」里回顾时间线和个人画像。原有的页面链接继续可用。
+
+在「个人助理」里说「明天下午三点提醒我开项目评审会」。核对时间和所属项目，再保存。打开右上角的铃铛，可以选择把提醒交给 macOS。想知道进度，试试「每周五下午四点生成项目简报」。
+
+![在夜间模式下管理虚构的项目待办与依据](docs/assistant-dark.png)
+
+- **本地运行**。一台 Mac 即可。桌面应用启动本地 Python 服务，笔记存为 Markdown，日程和会话使用内嵌 SQLite。无需部署远程服务器或另装数据库服务。
+- **项目交接**。在右侧选项目，点「交接」。下一位助手可以用 `project_brief` 取回最新的有效依据和你选择共享的待办。私人待办默认不共享。
+- **在 Mac 上动手**。可以口述问题、打开应用和文件夹、查找文件、并排窗口。语音先填草稿，每组动作执行前需要确认。定时检查只在本机做统计。
+
+[个人助理使用说明](docs/assistant.md) · [Mac 安装与升级](docs/desktop.md) · [语音组件](docs/import.md)
+
 ## 0.15.0 · 找到那张图，对照几份文件
 
 只记得一张图里有月亮和山？在「资料库」搜图注或已识别的文字。启用可选的 [Chinese-CLIP 画面检索](docs/multimodal.md#启用本机画面检索)，没有文字的图片也能用中文描述来找。选一张图找相似画面，或者把它关联到笔记，下次问到这篇笔记时就能看到原图。
 
 ![资料库里的图片、文档与对比提问，使用虚构资料](docs/materials.png)
 
-试试把 [完整包](https://github.com/sunnyhuihui/jarvis/releases/download/v0.15.0/Jarvis-0.15.0-release.zip) 里的 `观测计划.txt` 和 `变更通知.txt` 一起拖进「知识问答」。选择「本地摘录」，问「集合有什么变化？」。两份文件的时间和入口不同，地点相同。点表格里的取值就能核对那一行。[对照表、引用和隐私说明](docs/multimodal.md#对比多份资料)
+试试把 [完整包](https://github.com/sunnyhuihui/jarvis/releases/download/v0.18.0/Jarvis-0.18.0-release.zip) 里的 `观测计划.txt` 和 `变更通知.txt` 一起拖进「知识问答」。选择「本地摘录」，问「集合有什么变化？」。两份文件的时间和入口不同，地点相同。点表格里的取值就能核对那一行。[对照表、引用和隐私说明](docs/multimodal.md#对比多份资料)
 
 ## 0.14.0 · 把需要你判断的区别标出来
 
@@ -49,7 +74,7 @@
 
 ## 从一堆笔记到可以复用的经验
 
-**[下载 v0.15.0 完整包](https://github.com/sunnyhuihui/jarvis/releases/download/v0.15.0/Jarvis-0.15.0-release.zip)** · [更新说明](https://github.com/sunnyhuihui/jarvis/releases/tag/v0.15.0) · [macOS 安装与升级](docs/desktop.md)
+**[下载 v0.18.0 完整包](https://github.com/sunnyhuihui/jarvis/releases/download/v0.18.0/Jarvis-0.18.0-release.zip)** · [更新说明](https://github.com/sunnyhuihui/jarvis/releases/tag/v0.18.0) · [macOS 安装与升级](docs/desktop.md)
 
 打开[智能整理](docs/governance.md)，看哪些资料还没整理、哪些原文已变化、哪些记忆能用于问答。点「一键治理」在本机摘录原句、收纳参考稿、调整展示分类、折叠副本。觉得不合适，到「操作记录」撤销本批。
 
@@ -95,13 +120,13 @@
 
 Jarvis 支持 **macOS 和 Linux**，界面为简体中文。搜索、图谱和原文问答可以离线用，无需注册、API Key 或下载模型。
 
-准备 **Python 3.11+**，解压 [Jarvis 0.15.0 完整包](https://github.com/sunnyhuihui/jarvis/releases/download/v0.15.0/Jarvis-0.15.0-release.zip)，进入含有 `SHA256SUMS` 的目录。以下命令会校验包内文件，安装自带网页的 wheel、MCP 和加密备份扩展，并启动临时演示库。首次安装需要联网下载依赖。
+准备 **Python 3.11+**，解压 [Jarvis 0.18.0 完整包](https://github.com/sunnyhuihui/jarvis/releases/download/v0.18.0/Jarvis-0.18.0-release.zip)，进入含有 `SHA256SUMS` 的目录。以下命令会校验包内文件，安装自带网页的 wheel、MCP 和加密备份扩展，并启动临时演示库。首次安装需要联网下载依赖。
 
 ```sh
 shasum -a 256 -c SHA256SUMS
 python3 -m venv "$HOME/.jarvis-env"
 source "$HOME/.jarvis-env/bin/activate"
-python -m pip install './jarvis_local_kb-0.15.0-py3-none-any.whl[mcp,crypto]'
+python -m pip install './jarvis_local_kb-0.18.0-py3-none-any.whl[mcp,crypto]'
 jarvis demo --open
 ```
 
@@ -130,11 +155,11 @@ jarvis --vault "$HOME/Jarvis" import "./会议纪要.docx"
 <details>
 <summary><strong>从本地安装包或源码运行</strong></summary>
 
-升级已有安装时，请先[备份知识库](docs/backup.md)，退出桌面端和服务，激活原来的虚拟环境，在解压后的完整包目录中运行以下命令。重启服务后，在助手中重新加载 MCP 工具，即可使用 `knowledge_health` 与 `govern_knowledge`。
+升级已有安装时，请先[备份知识库](docs/backup.md)，退出桌面端和服务，激活原来的虚拟环境，在解压后的完整包目录中运行以下命令。以下以本地 0.18.0 完整包为例。重启服务后，在助手中重新加载 MCP 工具，核对新增的 `project_brief`。
 
 ```sh
 shasum -a 256 -c SHA256SUMS
-python -m pip install './jarvis_local_kb-0.15.0-py3-none-any.whl[mcp,crypto]'
+python -m pip install './jarvis_local_kb-0.18.0-py3-none-any.whl[mcp,crypto]'
 ```
 
 从源码构建需要 [uv](https://docs.astral.sh/uv/)、Node.js 24 和 npm。源码压缩包不含编译后的网页，请先构建前端。
