@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowUpRight, Bot, Check, ChevronRight, Copy, Feather, MessageSquareText } from 'lucide-react'
-import { active, agentName, date, Dot, type Workspace, type Open, type Note } from './shared'
+import { active, agentName, briefText, date, Dot, type Workspace, type Open, type Note } from './shared'
 import './agents.css'
 
 const prompts = [
@@ -82,7 +82,7 @@ function Entry({ note: n, open }: { note: Note; open: Open }) {
         <Dot id={n.category} />
         {n.title}
       </h3>
-      <p>{n.excerpt.replace(/\[\[([^|\]]+\|)?(.*?)\]\]/g, '$2').replace(/(^|\s)#+ /g, ' ')}</p>
+      <p>{briefText(n.excerpt)}</p>
       <footer>
         <small>
           {n.scope === 'global' ? '全局' : n.scope}

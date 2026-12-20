@@ -2,7 +2,7 @@
   max-width: 1060px;
   padding: 32px clamp(20px, 4vw, 64px) 72px;
   margin: auto;
-  --muted: #70757a;
+  --muted: var(--night-muted, #70757a);
   overflow-wrap: anywhere;
 }
 .timeline > header,
@@ -24,7 +24,7 @@
   margin: 18px 0 32px;
 }
 .tl-filters label {
-  border: 1px solid #e1e2e1;
+  border: 1px solid var(--night-edge, #e1e2e1);
   border-radius: 9px;
   padding: 8px 11px;
   color: var(--muted);
@@ -38,17 +38,17 @@
   width: 100%;
   font-size: 13px;
   min-width: 0;
-  color: #292c2f;
+  color: var(--night-ink, #292c2f);
   outline: 0;
 }
 .tl-filters select {
   max-width: 26%;
 }
 .tl-tracking {
-  background: #fff2eb;
+  background: var(--night-ember-soft, #fff2eb);
   padding: 6px 12px;
   border-radius: 8px;
-  color: #a9431e;
+  color: var(--night-ember, #a9431e);
   font-size: 13px;
   margin-bottom: 18px;
 }
@@ -91,24 +91,24 @@
   border-radius: 50%;
   width: 28px;
   height: 28px;
-  color: #7254b1;
-  background: #f2effb;
+  color: var(--night-iris, #7254b1);
+  background: var(--night-paper, #f2effb);
   display: grid;
   place-items: center;
 }
 .tl-created,
 .tl-confirmed {
-  color: #c44c21;
-  background: #fff0e7;
+  color: var(--night-ember, #c44c21);
+  background: var(--night-ember-soft, #fff0e7);
 }
 .tl-archived,
 .tl-metadata {
-  color: #676d71;
-  background: #f2f2f0;
+  color: var(--muted);
+  background: var(--night-hover, #f2f2f0);
 }
 .tl-restored {
-  color: #278868;
-  background: #ecf8f2;
+  color: var(--night-mint, #278868);
+  background: var(--night-paper, #ecf8f2);
 }
 .tl-name {
   min-height: 28px;
@@ -125,8 +125,8 @@
 }
 .tl-name span {
   white-space: nowrap;
-  background: #edf3ff;
-  color: #356dbe;
+  background: var(--night-paper, #edf3ff);
+  color: var(--night-blue, #356dbe);
   font-size: 12px;
   border-radius: 5px;
   padding: 2px 7px;
@@ -139,11 +139,11 @@
   margin-top: 4px;
 }
 .tl-meta strong {
-  color: #555b61;
+  color: var(--night-label, #555b61);
 }
 .tl-record > p,
 .tl-compare p {
-  color: #53585d;
+  color: var(--night-label, #53585d);
   font-size: 13.5px;
   line-height: 1.8;
   margin: 7px 0;
@@ -158,7 +158,7 @@
   align-items: flex-start;
   flex-wrap: wrap;
   gap: 8px 16px;
-  color: #666a70;
+  color: var(--muted);
   font-size: 12px;
   margin-top: 8px;
 }
@@ -193,7 +193,7 @@
   border-radius: 10px;
 }
 .tl-compare > div + div {
-  background: #fff6ef;
+  background: var(--night-paper, #fff6ef);
 }
 .tl-compare small,
 .tl-compare strong {
@@ -201,7 +201,7 @@
 }
 .tl-compare strong {
   font-size: 14px;
-  color: #2d2f31;
+  color: var(--night-ink, #2d2f31);
   margin-top: 5px;
 }
 .tl-compare p {

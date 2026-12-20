@@ -27,7 +27,7 @@
 }
 .ip-settings small,
 .ip p {
-  color: #666e74;
+  color: var(--muted);
   line-height: 1.7;
   font-size: 13px;
 }
@@ -75,10 +75,10 @@
   flex-wrap: wrap;
   font-size: 13px;
   margin: 12px 0;
-  color: #5b6966;
+  color: var(--night-label, #5b6966);
 }
 .ip-source a {
-  color: #157154;
+  color: var(--night-mint, #157154);
   overflow-wrap: anywhere;
   max-width: 100%;
 }

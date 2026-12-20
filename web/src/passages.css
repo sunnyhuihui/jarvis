@@ -6,7 +6,7 @@
   align-items: center;
   margin: 12px 0 3px;
   font-size: 13px;
-  color: #636867;
+  color: var(--night-label, #636867);
   flex-wrap: wrap;
 }
 .pg-filters select,
@@ -36,11 +36,11 @@
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   margin-top: 6px;
-  color: #494e51;
+  color: var(--night-body-text, #494e51);
 }
 .pg-evidence {
   border-left: 3px solid var(--accent);
-  background: #fff8f1;
+  background: var(--night-paper, #fff8f1);
   padding: 14px 16px;
   margin: 14px 0 18px;
   border-radius: 0 9px 9px 0;
@@ -48,7 +48,7 @@
 .pg-evidence small,
 .pg-test p,
 .pg-test small {
-  color: #6d7478;
+  color: var(--muted);
   font-size: 13px;
 }
 .pg-evidence div {
@@ -58,8 +58,8 @@
   margin-top: 8px;
 }
 .pg-evidence mark {
-  background: #ffdf9b;
-  color: #30260f;
+  background: var(--night-gold-soft, #ffdf9b);
+  color: var(--night-gold, #30260f);
 }
 .pg-test h2 {
   font-size: 18px;
@@ -76,7 +76,7 @@
 }
 .pg-test legend {
   font-size: 12px;
-  color: #696c70;
+  color: var(--muted);
 }
 .pg-test input,
 .pg-test select {
@@ -93,12 +93,12 @@
   border-radius: 10px;
   background: var(--paper);
   font-size: 12px;
-  color: #686965;
+  color: var(--night-label, #686965);
 }
 .pg-scores strong {
   font-size: 24px;
   display: block;
-  color: #24322d;
+  color: var(--night-ink, #24322d);
 }
 .pg-ranks {
   display: grid;

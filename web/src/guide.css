@@ -15,7 +15,7 @@ dialog.guide {
   flex: none;
 }
 .guide > section > header h2 {
-  background: url('/jarvis.svg') left center / 32px no-repeat;
+  background: url('/jarvis.png') left center / 32px no-repeat;
   padding-left: 40px;
   font-size: 23px;
   letter-spacing: -0.7px;
@@ -32,15 +32,15 @@ dialog.guide {
   min-width: 0;
   padding: 10px 0 11px;
   border-bottom: 2px solid transparent;
-  color: #63676c;
+  color: var(--night-label, #63676c);
 }
 .gd-tabs button[aria-pressed='true'] {
-  color: #cf4c1d;
+  color: var(--night-ember, #cf4c1d);
   border-color: var(--accent);
   font-weight: 600;
 }
 .gd-tabs button:hover {
-  color: #cc491e;
+  color: var(--night-ember, #cc491e);
 }
 .gd-body {
   overflow: auto;
@@ -50,10 +50,10 @@ dialog.guide {
 }
 .gd-panel {
   overflow-wrap: anywhere;
-  --muted: #6c7279;
+  --muted: var(--night-muted, #6c7279);
 }
 .gd-panel p {
-  color: #5e6369;
+  color: var(--night-label, #5e6369);
   line-height: 1.7;
   margin: 5px 0 14px;
 }
@@ -63,7 +63,7 @@ dialog.guide {
   margin-bottom: 20px;
   background:
     radial-gradient(circle at 95% 5%, #ffb4622e, transparent 48%),
-    linear-gradient(120deg, #fff5eb, #fff1e9);
+    linear-gradient(120deg, var(--night-gold-soft, #fff5eb), var(--night-ember-soft, #fff1e9));
   position: relative;
   z-index: 0;
   overflow: hidden;
@@ -72,16 +72,29 @@ dialog.guide {
   content: '';
   position: absolute;
   z-index: -1;
-  top: -26px;
-  right: -40px;
-  width: 240px;
-  height: 240px;
-  transform: rotate(13deg);
+  top: 8px;
+  right: 12px;
+  width: 180px;
+  height: calc(100% - 16px);
   background: url('/jarvis.svg') center / contain no-repeat;
-  opacity: 0.13;
+}
+@media (min-width: 760px) {
+  .gd-intro {
+    padding-right: 205px;
+  }
+}
+@media (max-width: 759px) {
+  .gd-intro::before {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gd-intro::before {
+    background-image: url('/jarvis.png');
+  }
 }
 .gd-intro small {
-  color: #a9461f;
+  color: var(--night-ember, #a9461f);
   font-weight: 550;
 }
 .gd-intro h2 {
@@ -95,16 +108,16 @@ dialog.guide {
   margin: 8px 0 18px;
   padding-left: 20px;
   font-size: 13px;
-  color: #60646a;
+  color: var(--night-label, #60646a);
 }
 .gd-steps li {
   padding: 5px;
 }
 .gd-steps li::marker {
-  color: #b75023;
+  color: var(--night-ember, #b75023);
 }
 .gd-steps strong {
-  color: #2c2e30;
+  color: var(--night-ink, #2c2e30);
   margin-right: 10px;
 }
 .gd-shortcuts,
@@ -178,7 +191,7 @@ dialog.guide {
     SFMono-Regular,
     Consolas,
     monospace;
-  color: #51565b;
+  color: var(--night-label, #51565b);
   overflow-wrap: anywhere;
 }
 .gd-copy .textbtn {
@@ -199,8 +212,8 @@ dialog.guide {
 }
 .gd-modes button[aria-pressed='true'],
 .gd-clients button[aria-pressed='true'] {
-  background: #fff6f1;
-  color: #b1411e;
+  background: var(--night-paper, #fff6f1);
+  color: var(--night-ember, #b1411e);
   border-color: #ec8f6a;
 }
 .gd-permission {
@@ -211,21 +224,21 @@ dialog.guide {
 .gd-confirm {
   padding: 12px 15px;
   font-size: 13px;
-  color: #5b5d64;
+  color: var(--night-label, #5b5d64);
   border-radius: 10px;
   line-height: 1.7;
   margin-top: 10px;
   background: var(--paper);
 }
 .gd-hint.gd-ok {
-  background: #edf8f3;
+  background: var(--night-paper, #edf8f3);
 }
 .gd-ok {
-  color: #19705b;
+  color: var(--night-mint, #19705b);
 }
 .gd-confirm {
-  background: #fff6ee;
-  color: #58311d;
+  background: var(--night-paper, #fff6ee);
+  color: var(--night-ember, #58311d);
 }
 .gd-confirm dl {
   display: grid;
@@ -255,7 +268,7 @@ dialog.guide {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .gd-routes > div {
-  border-left: 2px solid #f0a37d;
+  border-left: 2px solid var(--night-tint-edge, #f0a37d);
   padding: 0 13px;
 }
 .gd-routes p {
@@ -286,7 +299,7 @@ dialog.guide {
   width: 100%;
   margin-top: 4px;
   padding: 8px 11px;
-  border: 1px solid #e1e2e1;
+  border: 1px solid var(--night-edge, #e1e2e1);
   border-radius: 9px;
   min-height: 37px;
 }
@@ -317,7 +330,7 @@ dialog.guide {
   color: var(--muted);
 }
 .gd-preview [role='status'] strong {
-  color: #2c2e30;
+  color: var(--night-ink, #2c2e30);
 }
 .gd-preview details[open] {
   width: 100%;

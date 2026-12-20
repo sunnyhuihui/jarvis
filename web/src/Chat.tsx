@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { VoiceButton } from './Voice'
+import { macCommand, macLabel, planFromText } from './intent'
 import { AnswerText } from './AnswerText'
 import { staticLanguage } from './answerMarkup'
 import { AnswerDraft } from './AnswerDraft'
@@ -50,11 +52,14 @@ import { layout } from './layout'
 import './chat.css'
 import './attachments.css'
 
+type LocalAction = (text: string, after: () => void) => void
+
 export function Composer({
   chat,
   db,
   save,
   settings,
+  action,
   submit,
   graph = false,
   history,
@@ -63,11 +68,29 @@ export function Composer({
   db: Workspace
   save: (result: Result) => void
   settings: () => void
+  action?: LocalAction
   submit: (token?: string) => void
   graph?: boolean
   history?: () => void
 }) {
   const { choice, draft, busy, remote } = chat
+  const [listening, record] = useState(false)
+  const [bypass, askInstead] = useState('')
+  useEffect(() => {
+    askInstead('')
+  }, [draft, chat.id])
+  const parsed = planFromText(draft)
+  const mac = macCommand(draft)
+  const local =
+    action && draft.trim() && bypass !== draft && !busy && !chat.loading
+      ? mac
+        ? macLabel(mac)
+        : parsed.command
+          ? parsed.kind === 'todo'
+            ? '待办'
+            : '定时任务'
+          : ''
+      : ''
   const area = useRef<HTMLTextAreaElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const [view, preview] = useState<FileView>()
@@ -75,10 +98,11 @@ export function Composer({
   const { files } = chat
   const delivery = JSON.stringify(chat.outgoing)
   const disabled =
+    listening ||
+    draft.length > 4000 ||
     busy ||
     chat.loading ||
-    !!chat.checking ||
-    files.blocked ||
+    (!local && (!!chat.checking || files.blocked)) ||
     (!draft.trim() && !files.ready.length)
   function pick() {
     input.current?.click()
@@ -98,6 +122,10 @@ export function Composer({
         onSubmit={(e) => {
           e.preventDefault()
           if (disabled) return
+          if (local && action) {
+            action(draft, () => chat.write(''))
+            return
+          }
           if (files.ready.length && remote) confirm(delivery)
           else submit()
         }}
@@ -122,7 +150,7 @@ export function Composer({
             rows={1}
             maxLength={4000}
             aria-label="问问 Jarvis"
-            readOnly={busy || chat.loading}
+            readOnly={busy || chat.loading || listening}
             value={draft}
             onChange={(e) => chat.write(e.target.value)}
             placeholder={
@@ -133,7 +161,7 @@ export function Composer({
                   : '继续追问，或添加图片和文件…'
             }
             onPaste={(e) => {
-              if (busy || chat.loading) return
+              if (busy || chat.loading || listening) return
               const pasted = Array.from(e.clipboardData.files)
               if (pasted.length) {
                 e.preventDefault()
@@ -188,8 +216,30 @@ export function Composer({
               <History size={17} />
             </button>
           )}
-          {draft.length > 3800 && <small>{draft.length}/4000</small>}
+          {draft.length > 3800 && (
+            <small role="status">
+              {draft.length > 4000 ? '请缩短文字 · ' : ''}
+              {draft.length}/4000
+            </small>
+          )}
           <div className="push" />
+          {!busy && (
+            <VoiceButton
+              key={chat.id || 'new'}
+              whisper={db.media.voice}
+              active={record}
+              disabled={chat.loading}
+              input={(v) => {
+                const start = area.current?.selectionStart ?? draft.length
+                const end = area.current?.selectionEnd ?? draft.length
+                chat.write(draft.slice(0, start) + v + draft.slice(end))
+                requestAnimationFrame(() => {
+                  area.current?.focus()
+                  area.current?.setSelectionRange(start + v.length, start + v.length)
+                })
+              }}
+            />
+          )}
           {busy ? (
             <button
               type="button"
@@ -205,14 +255,24 @@ export function Composer({
               type="submit"
               key="send"
               className="compose-send"
-              aria-label="提问"
+              aria-label={local ? '预览' + local : '提问'}
               disabled={disabled}
             >
               <ArrowUp size={19} />
             </button>
           )}
         </div>
-        {remote && !chat.checking && (
+        {local && (
+          <div className="local-intent">
+            <span>
+              回车预览{local} · 仅本机处理{files.items.length ? '，附件保留在草稿中' : ''}
+            </span>
+            <button type="button" onClick={() => askInstead(draft)}>
+              改为提问
+            </button>
+          </div>
+        )}
+        {remote && !local && !chat.checking && (
           <small className="send-notice">
             {names[choice.provider]}
             {files.items.length
@@ -474,6 +534,7 @@ export function ChatPage({
   open,
   compare,
   settings,
+  action,
   save,
   refresh,
 }: {
@@ -484,6 +545,7 @@ export function ChatPage({
   open: Open
   compare: (issue: Issue) => void
   settings: () => void
+  action?: LocalAction
 }) {
   const { refs: showRefs, showRefs: show } = chat
   const [fileView, preview] = useState<FileView>()
@@ -551,7 +613,7 @@ export function ChatPage({
           <div className="turns">
             {!chat.turns.length && (
               <div className="chat-start">
-                <img src="/jarvis.svg" alt="" width="46" />
+                <img src="/jarvis.png" alt="" width="46" />
                 <h2>{chat.loading ? '正在加载会话…' : '想从知识库里了解什么？'}</h2>
                 {!chat.loading && <p>从笔记找依据，或直接粘贴截图、拖入文件。</p>}
               </div>
@@ -620,7 +682,7 @@ export function ChatPage({
                   )}
                   <div className="question">{question}</div>
                   <div className="speaker">
-                    <img alt="" width="24" src="/jarvis.svg" />
+                    <img alt="" width="24" src="/jarvis.png" />
                     Jarvis
                     <small role={pending ? 'status' : undefined}>
                       {label}
@@ -669,9 +731,7 @@ export function ChatPage({
                     </div>
                   )}
                   {!pending && result.citations.some((c) => c.truncated) && (
-                    <small className="cut-note">
-                      长附件仅展示所选片段。点引用编号核对原文。
-                    </small>
+                    <small className="cut-note">长附件仅展示所选片段。点引用编号核对原文。</small>
                   )}
                   {!pending && i === last && result.mode === 'empty' && !!conflicts.length && (
                     <div className="warn">
@@ -760,6 +820,7 @@ export function ChatPage({
             save={save}
             chat={chat}
             settings={settings}
+            action={action}
             submit={(approved) => chat.send(false, approved)}
           />
           {!chat.turns.length && !chat.loading && !chat.files.items.length && (

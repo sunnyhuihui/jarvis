@@ -49,7 +49,7 @@
 .tk-line > small svg,
 .tk-note svg {
   vertical-align: middle;
-  color: #29765b;
+  color: var(--night-mint, #29765b);
   margin-right: 5px;
 }
 .tk .tk-line > small {
@@ -58,7 +58,7 @@
 }
 .tk small,
 .tk-note {
-  color: #707579;
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.65;
 }
@@ -66,10 +66,10 @@
   margin: 12px 0 16px;
   border-radius: 14px;
   padding: 11px 18px 15px;
-  background: #f1f7f4;
+  background: var(--night-paper, #f1f7f4);
 }
 .tk-preview strong {
-  color: #245844;
+  color: var(--night-mint, #245844);
 }
 .tk-preview .tk-line .icon {
   width: 24px;
@@ -77,7 +77,7 @@
 }
 .tk summary {
   font-size: 13px;
-  color: #485653;
+  color: var(--night-body-text, #485653);
   padding: 6px 0 3px;
 }
 .tk details > small,
@@ -132,7 +132,7 @@
 }
 .tk-permit {
   margin: 10px 0 17px;
-  color: #51585b;
+  color: var(--night-label, #51585b);
 }
 .tk-empty,
 .tk-record {
@@ -152,32 +152,32 @@
   display: block;
   width: 30px;
   height: 30px;
-  color: #929894;
+  color: var(--muted);
 }
 .tk-empty p,
 .tk-record p,
 .tk-other p {
-  color: #676c70;
+  color: var(--muted);
   font-size: 13px;
   line-height: 1.7;
   margin: 9px 0 0;
 }
 .tk-record.running {
-  border-color: #a4cdb9;
+  border-color: var(--night-tint-edge, #a4cdb9);
 }
 .tk-record strong {
   font-weight: 600;
 }
 .tk-record [role='status'] {
   font-size: 12px;
-  color: #9e5328;
-  background: #fff2db;
+  color: var(--night-ember, #9e5328);
+  background: var(--night-gold-soft, #fff2db);
   padding: 2px 7px;
   border-radius: 6px;
 }
 .tk-record:is(.done, .running) [role='status'] {
-  color: #1a7154;
-  background: #e1f5ed;
+  color: var(--night-mint, #1a7154);
+  background: var(--night-mint-soft, #e1f5ed);
 }
 .tk-record > small {
   margin-top: 6px;
@@ -192,7 +192,7 @@
 }
 .tk-record progress::-webkit-progress-bar {
   border-radius: 6px;
-  background: #e7edea;
+  background: var(--night-hover, #e7edea);
 }
 .tk-record progress::-webkit-progress-value {
   border-radius: 6px;

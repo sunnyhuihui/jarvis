@@ -16,7 +16,7 @@
 .tool-divider {
   height: 15px;
   width: 1px;
-  background: #e6e8e8;
+  background: var(--night-edge, #e6e8e8);
   flex: none;
   margin: 0 4px;
 }
@@ -63,8 +63,8 @@
   bottom: 17px;
 }
 .reference-photos > button:hover {
-  background: #f7f8f7;
-  border-color: #c9cbca;
+  background: var(--night-paper, #f7f8f7);
+  border-color: var(--night-edge, #c9cbca);
 }
 .reference-photos .thumb {
   width: 100%;
@@ -77,9 +77,9 @@
 }
 .file-chip,
 .sent-files > .file-open {
-  border: 1px solid #e1e4e4;
+  border: 1px solid var(--night-edge, #e1e4e4);
   border-radius: 12px;
-  background: #fcfcfb;
+  background: var(--night-surface, #fcfcfb);
   overflow: hidden;
   flex: none;
   max-width: min(100%, 245px);
@@ -98,7 +98,7 @@
 button.file-open:hover,
 .remove-file:hover,
 .code-toolbar button:hover {
-  background: #eff2f2;
+  background: var(--night-hover, #eff2f2);
 }
 .file-info {
   display: grid;
@@ -114,14 +114,14 @@ button.file-open:hover,
 }
 .file-info small {
   font-size: 11px;
-  color: #71787b;
+  color: var(--muted);
 }
 .file-chip.failed {
-  background: #fff6ed;
-  border-color: #f3d4bc;
+  background: var(--night-paper, #fff6ed);
+  border-color: var(--night-tint-edge, #f3d4bc);
 }
 .file-chip.failed small {
-  color: #923a22;
+  color: var(--night-ember, #923a22);
   white-space: normal;
   line-height: 1.35;
 }
@@ -135,13 +135,13 @@ button.file-open:hover,
   align-items: center;
   justify-content: center;
   display: flex;
-  color: #316e9f;
-  background: #e7f1fc;
+  color: var(--night-blue, #316e9f);
+  background: var(--night-blue-soft, #e7f1fc);
   overflow: hidden;
 }
 .thumb {
-  background: #f2f2f0;
-  color: #8f9394;
+  background: var(--night-hover, #f2f2f0);
+  color: var(--muted);
 }
 .thumb img {
   width: 100%;
@@ -151,7 +151,7 @@ button.file-open:hover,
 .remove-file {
   width: 22px;
   height: 22px;
-  color: #757c80;
+  color: var(--muted);
   background: transparent;
   border-radius: 50%;
 }
@@ -160,7 +160,7 @@ button.file-open:hover,
   column-gap: 15px;
   row-gap: 5px;
   font-size: 12px;
-  color: #5a6366;
+  color: var(--night-label, #5a6366);
   margin: 3px 0 11px;
 }
 .file-settings label {
@@ -172,11 +172,11 @@ button.file-open:hover,
   accent-color: var(--accent);
 }
 .file-settings span:first-child {
-  color: #317862;
+  color: var(--night-mint, #317862);
 }
 .file-warning {
   font-size: 12px;
-  color: #9b431e;
+  color: var(--night-ember, #9b431e);
   justify-content: space-between;
   margin-bottom: 8px;
   overflow-wrap: anywhere;
@@ -197,7 +197,7 @@ button.file-open:hover,
   place-items: center;
   min-height: 64px;
   min-width: 115px;
-  background: #f3f4f4;
+  background: var(--night-paper, #f3f4f4);
   border-radius: 8px;
   overflow: hidden;
 }
@@ -219,7 +219,7 @@ button.file-open:hover,
   cursor: zoom-in;
 }
 .answer-image:hover {
-  border-color: #d2d6d7;
+  border-color: var(--night-edge, #d2d6d7);
 }
 .answer-image > span:last-child {
   display: flex;
@@ -227,7 +227,7 @@ button.file-open:hover,
   align-items: center;
   gap: 16px;
   font-size: 12px;
-  color: #666d6e;
+  color: var(--muted);
   line-height: 1.4;
   padding: 8px 12px;
   width: 100%;
@@ -254,10 +254,10 @@ button.file-open:hover,
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 6px 10px;
-  color: #5a6365;
+  color: var(--night-label, #5a6365);
 }
 button.image-placeholder:hover {
-  background: #f6f7f7;
+  background: var(--night-paper, #f6f7f7);
 }
 dialog.attachment-view,
 dialog.image-view {
@@ -285,7 +285,7 @@ dialog.image-view {
   scrollbar-width: thin;
   border-radius: 10px;
   border: 1px solid var(--line);
-  background: #f6f7f6;
+  background: var(--night-paper, #f6f7f6);
   text-align: center;
 }
 .attachment-canvas button {
@@ -299,7 +299,7 @@ dialog.image-view {
   position: absolute;
   bottom: 12px;
   right: 12px;
-  background: #ffffffdb;
+  background: var(--glass);
   border-radius: 6px;
   padding: 5px;
   box-sizing: content-box;
@@ -322,7 +322,7 @@ dialog.image-view {
 .attachment-text {
   margin: 0;
   padding: 20px;
-  background: #fafaf9;
+  background: var(--night-paper, #fafaf9);
   text-align: left;
   font-size: 14px;
   line-height: 1.8;
@@ -330,7 +330,7 @@ dialog.image-view {
   overflow-wrap: anywhere;
 }
 .attachment-text mark {
-  background: #ffedbd;
+  background: var(--night-gold-soft, #ffedbd);
   color: inherit;
 }
 .doc-preview {
@@ -344,7 +344,7 @@ dialog.image-view {
 .markdown-file pre {
   padding: 12px 16px;
   border-radius: 9px;
-  background: #f5f6f6;
+  background: var(--night-paper, #f5f6f6);
   overflow: auto;
 }
 .file-table {
@@ -359,10 +359,10 @@ dialog.image-view {
 }
 .file-table tr:first-child {
   font-weight: 600;
-  background: #f5f7f7;
+  background: var(--night-paper, #f5f7f7);
 }
 .file-table tr:nth-child(2n + 3) {
-  background: #fafbfb;
+  background: var(--night-paper, #fafbfb);
 }
 .attachment-view footer,
 .file-consent footer {
@@ -371,7 +371,7 @@ dialog.image-view {
 .answer-draft input,
 .answer-draft textarea {
   padding: 9px 12px;
-  border: 1px solid #dbdfdf;
+  border: 1px solid var(--night-edge, #dbdfdf);
   border-radius: 9px;
   width: 100%;
   font-size: 14px;
@@ -379,14 +379,14 @@ dialog.image-view {
 .delivery-list {
   margin: 14px 0;
   padding: 2px 14px;
-  background: #f7f8f8;
+  background: var(--night-paper, #f7f8f8);
   border-radius: 10px;
   overflow: auto;
   max-height: 43dvh;
   scrollbar-width: thin;
 }
 .delivery-list details + details {
-  border-top: 1px solid #e5e7e6;
+  border-top: 1px solid var(--night-edge, #e5e7e6);
 }
 .delivery-list summary {
   cursor: pointer;
@@ -395,12 +395,12 @@ dialog.image-view {
   line-height: 1.6;
 }
 .delivery-list summary::marker {
-  color: #868d91;
+  color: var(--muted);
   font-size: 12px;
 }
 .delivery-list summary small {
   float: right;
-  color: #62696d;
+  color: var(--night-label, #62696d);
   margin: 2px 0 0 8px;
 }
 .delivery-list pre {
@@ -409,7 +409,7 @@ dialog.image-view {
   line-height: 1.65;
   font: inherit;
   font-size: 13px;
-  color: #505861;
+  color: var(--night-label, #505861);
   margin: 0 0 12px;
 }
 .delivery-list img {
@@ -419,7 +419,7 @@ dialog.image-view {
 }
 .file-consent > section > small {
   align-items: flex-start;
-  color: #835531;
+  color: var(--night-ember, #835531);
   margin-top: 13px;
 }
 .answer-draft label {
@@ -440,29 +440,29 @@ dialog.image-view {
   max-height: 42dvh;
 }
 .answer-draft small {
-  color: #646969;
+  color: var(--night-label, #646969);
 }
 .code-card {
-  border: 1px solid #e1e5e6;
+  border: 1px solid var(--night-edge, #e1e5e6);
   overflow: hidden;
   border-radius: 12px;
-  background: white;
+  background: var(--surface);
   margin: 14px 0;
 }
 .code-toolbar {
   border-bottom: 1px solid var(--line);
-  background: #f6f7f7;
+  background: var(--night-paper, #f6f7f7);
   display: flex;
   flex-wrap: wrap;
   gap: 3px;
   padding: 5px 8px 5px 14px;
   font-size: 12px;
-  color: #596367;
+  color: var(--night-label, #596367);
   line-height: 1.5;
 }
 .code-toolbar strong {
   font-size: 11px;
-  color: #565d62;
+  color: var(--night-label, #565d62);
   text-transform: uppercase;
   letter-spacing: 0.6px;
   margin-right: 8px;
@@ -473,9 +473,9 @@ dialog.image-view {
   gap: 4px;
 }
 .code-toolbar button[aria-pressed='true'] {
-  background: white;
+  background: var(--surface);
   box-shadow: 0 0 0 1px #dedfdf;
-  color: #282f30;
+  color: var(--night-ink, #282f30);
 }
 .code-toolbar button.icon {
   width: 27px;
@@ -489,8 +489,8 @@ dialog.image-view {
   white-space: pre;
   margin: 0;
   padding: 15px 18px;
-  background: #fcfcfc;
-  color: #30393f;
+  background: var(--night-surface, #fcfcfc);
+  color: var(--night-body-text, #30393f);
   border-radius: 0;
   tab-size: 4;
 }
@@ -502,7 +502,7 @@ dialog.image-view {
   display: block;
   border-top: 1px solid var(--line);
   padding: 7px 14px;
-  color: #71797c;
+  color: var(--muted);
   font-size: 11px;
 }
 .code-card iframe,
@@ -511,7 +511,7 @@ dialog.image-view {
   width: 100%;
   height: clamp(220px, 42dvh, 430px);
   border: 0;
-  background: white;
+  background: var(--surface);
 }
 dialog.html-expanded {
   width: min(1240px, 96vw);
@@ -528,7 +528,7 @@ dialog.html-expanded {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
   box-shadow: 0 3px 12px #20202313;
 }
@@ -609,7 +609,7 @@ dialog.html-expanded {
   width: 100%;
   min-height: 50px;
   margin: 14px 0;
-  background: #f6f7f6;
+  background: var(--night-paper, #f6f7f6);
   overflow: hidden;
   border-radius: 12px;
   cursor: zoom-in;
@@ -624,7 +624,7 @@ dialog.html-expanded {
   position: absolute;
   bottom: 10px;
   right: 10px;
-  background: white;
+  background: var(--surface);
   border-radius: 6px;
   padding: 5px;
   box-sizing: content-box;
@@ -712,7 +712,7 @@ dialog.html-expanded {
 .file-compare {
   margin-block: 12px 16px;
   min-width: 0;
-  color: #343b3b;
+  color: var(--night-body-text, #343b3b);
 }
 .file-compare summary {
   font-size: 14px;
@@ -727,7 +727,7 @@ dialog.html-expanded {
 }
 .file-compare td small {
   display: block;
-  color: #a54423;
+  color: var(--night-ember, #a54423);
 }
 .file-compare td button {
   display: inline;
@@ -736,20 +736,20 @@ dialog.html-expanded {
   overflow-wrap: anywhere;
 }
 .file-compare td button:hover {
-  color: #246493;
+  color: var(--night-blue, #246493);
 }
 .file-coverage,
 .file-compare > small {
   display: block;
   margin-top: 7px;
   font-size: 12px;
-  color: #6b7377;
+  color: var(--muted);
   line-height: 1.65;
   overflow-wrap: anywhere;
 }
 .file-coverage {
-  background: #fff5ec;
-  color: #8f4c25;
+  background: var(--night-gold-soft, #fff5ec);
+  color: var(--night-ember, #8f4c25);
   padding: 8px 12px;
   border-radius: 9px;
 }
@@ -760,5 +760,5 @@ dialog.html-expanded {
 .extract-heading small {
   font-size: 12px;
   font-weight: normal;
-  color: #737b7c;
+  color: var(--muted);
 }

@@ -32,18 +32,18 @@
   border-top: 1px solid var(--line);
 }
 .agent-meta {
-  color: #77797a;
+  color: var(--muted);
   font-size: 12px;
   gap: 6px;
 }
 .agent-meta span {
   font-weight: 550;
-  color: #515255;
+  color: var(--night-label, #515255);
 }
 .agent-meta i {
   width: 3px;
   height: 3px;
-  background: #bebdb9;
+  background: var(--night-edge, #bebdb9);
   border-radius: 50%;
   margin: 0 3px;
 }
@@ -53,7 +53,7 @@
 }
 .agent-layout p {
   font-size: 13.5px;
-  color: #696d70;
+  color: var(--muted);
   line-height: 1.8;
 }
 .agent-entry p {
@@ -65,7 +65,7 @@
 .agent-entry footer {
   margin-top: 10px;
   justify-content: space-between;
-  color: #64686a;
+  color: var(--night-label, #64686a);
   font-size: 12px;
 }
 .agent-entry footer span {
@@ -80,7 +80,7 @@
   margin: 0 0 14px;
   padding: 17px 20px;
   border-radius: 13px;
-  border: 1px solid #e9e5e1;
+  border: 1px solid var(--night-edge, #e9e5e1);
   box-shadow: var(--shadow);
 }
 .agent-entry.suggested footer span,
@@ -92,11 +92,11 @@
   background: var(--paper);
 }
 .agent-entry.suggested:hover {
-  border-color: #f3b496;
-  background: #fffbf8;
+  border-color: var(--night-tint-edge, #f3b496);
+  background: var(--night-surface, #fffbf8);
 }
 .example-ask {
-  background: linear-gradient(#fff4e9, #fcfaf7);
+  background: linear-gradient(var(--night-gold-soft, #fff4e9), var(--night-paper, #fcfaf7));
   border-radius: 15px;
   padding: 22px;
   position: sticky;
@@ -108,7 +108,7 @@
 .utterance {
   margin: 12px 0 14px;
   border-radius: 12px 12px 12px 2px;
-  background: white;
+  background: var(--surface);
   font-size: 14px;
   padding: 14px;
   line-height: 1.8;
@@ -124,17 +124,17 @@
   margin: 18px 0;
   flex-wrap: wrap;
   font-size: 12px;
-  color: #666;
+  color: var(--night-label, #666666);
 }
 .sample-choices [aria-pressed='true'] {
   font-weight: 600;
-  color: #c5511b;
+  color: var(--night-ember, #c5511b);
 }
 .example-ask details {
-  border-top: 1px solid #e9e4de;
+  border-top: 1px solid var(--night-edge, #e9e4de);
   padding-top: 14px;
   font-size: 13px;
-  color: #646668;
+  color: var(--night-label, #646668);
 }
 .example-ask details p {
   margin-top: 8px;

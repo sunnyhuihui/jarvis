@@ -1,0 +1,137 @@
+dialog.day-panel {
+  width: min(590px, 94vw);
+}
+dialog.day-panel.batch-dialog {
+  width: min(738px, 94vw);
+}
+.day-panel > section > p,
+.day-panel .slot-list p {
+  color: var(--label);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.day-panel input:not([type='checkbox']),
+.day-panel textarea,
+.day-panel select {
+  padding: 7px 9px;
+  font-size: 13px;
+  color: var(--ink);
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+}
+.batch-dialog.editor textarea {
+  height: 94px;
+  min-height: 72px;
+  margin-top: 0;
+  padding: 10px 12px;
+  width: 100%;
+  font-size: 14px;
+  line-height: 1.65;
+  resize: vertical;
+}
+.day-options,
+.day-options label,
+.day-panel footer small,
+.day-panel .slot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.day-options {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 14px 0;
+  font-size: 13px;
+  color: var(--label);
+}
+.day-options select {
+  max-width: 150px;
+}
+.day-panel input[type='checkbox'] {
+  accent-color: var(--accent);
+  margin: 0;
+}
+.day-panel .slot-list,
+.batch-rows {
+  max-height: 42dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.day-panel .slot {
+  justify-content: flex-start;
+  width: 100%;
+  text-align: left;
+  padding: 10px 9px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.day-panel .slot:hover {
+  background: var(--hover);
+}
+.day-panel .slot-list h4 {
+  margin: 15px 0 3px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+.day-panel .slot time {
+  color: var(--ember);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.day-panel .slot span {
+  overflow-wrap: anywhere;
+}
+.day-panel .slot svg {
+  color: var(--ember);
+}
+.day-panel .slot small {
+  margin-left: auto;
+  flex-shrink: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 33%;
+}
+.day-panel h3 {
+  margin-bottom: 6px;
+  font-size: 16px;
+}
+.day-panel .textbtn {
+  color: var(--ember);
+}
+.day-panel .batch-line {
+  display: grid;
+  gap: 7px;
+  align-items: center;
+  padding: 5px;
+  grid-template-columns: minmax(0, 1fr) 212px 102px 32px;
+}
+.day-panel .batch-line small {
+  grid-column: 1/-1;
+  color: var(--ember);
+}
+.day-panel .slot-list > p {
+  padding: 14px;
+  background: var(--paper);
+  border-radius: 10px;
+}
+.day-panel .slot input {
+  flex: none;
+}
+@media (max-width: 680px) {
+  .day-panel .batch-line {
+    grid-template-columns: minmax(0, 1fr) 98px 32px;
+  }
+  .day-panel .batch-line input:first-child {
+    grid-column: 1/-1;
+  }
+  .day-panel footer {
+    flex-wrap: wrap;
+  }
+}

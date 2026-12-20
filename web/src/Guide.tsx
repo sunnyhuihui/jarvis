@@ -12,6 +12,7 @@ import {
   CircleCheck,
   Copy,
   LibraryBig,
+  Orbit,
   RefreshCw,
   SlidersHorizontal,
   ShieldCheck,
@@ -30,6 +31,7 @@ const pages = [
 ] as const
 type Page = (typeof pages)[number][0]
 const shortcuts = [
+  ['assistant', '个人助理', '记待办、设提醒，交接项目', Orbit],
   ['review', '智能整理', '看健康度，一键治理或撤销', ShieldCheck],
   ['tasks', '整理任务', '让 Agent 归纳，跟踪进度', CalendarClock],
   ['profile', '个人画像', '从原文回看近期知识变化', ChartNoAxesCombined],
@@ -48,9 +50,12 @@ const clients = {
     '完全退出并重新打开 Claude Desktop，在「设置 → 开发者」中检查 jarvis，然后新开对话。',
 }
 const levels = {
-  read: ['只读', '可检索、阅读已确认笔记，整理结果仅在助手中展示。'],
-  suggest: ['可提交建议', '可读取笔记，提交待确认的笔记和整理建议。'],
-  capture: ['可直接写入', '可直接保存、更正助手笔记和执行可撤销的本地治理。仅授权给信任的助手。'],
+  read: ['只读', '可读取已确认笔记和明确共享的待办。整理结果仅在助手中展示。'],
+  suggest: ['可提交建议', '可读取已确认笔记和共享待办，提交待确认的笔记和整理建议。'],
+  capture: [
+    '可直接写入',
+    '可直接保存、更正助手笔记，执行可撤销治理，也能添加或完成共享待办。仅授权给信任的助手。',
+  ],
 }
 const labels = {
   configured: '已配置',
@@ -133,8 +138,11 @@ function Intro({
     <div className="gd-panel">
       <div className="gd-intro">
         <small>Jarvis · v{version}</small>
-        <h2>与 AI 助手共用的个人知识库</h2>
-        <p>笔记以 Markdown 保存在本机。让助手接着上次的决定工作，把验证过的方法留给下一次对话。</p>
+        <h2>让助理接着你的进度工作</h2>
+        <p>
+          Markdown 笔记与待办保存在本机。Jarvis
+          自带本地服务和数据库，连接助手后也能在不同对话里接续同一个项目。
+        </p>
         <button className="btn primary" onClick={() => go('connect')}>
           连接我的助手 <ArrowRight />
         </button>
@@ -142,10 +150,36 @@ function Intro({
       <h3>开始使用</h3>
       <ol className="gd-steps">
         <li>
+          <strong>说出安排</strong>按 ⇧⌘T
+          添加待办，或点发送键前的麦克风，说「明天下午三点提醒我评审」。听写只填草稿，按回车预览，再确认保存。Mac
+          版可在右上角铃铛开启系统通知。
+        </li>
+        <li>
+          <strong>定时检查</strong>
+          点「晨晚报」查看各项目的安排，订阅后可修改时间。也可以单独安排项目简报或知识健康检查。所有时间均为北京时间。
+        </li>
+        <li>
+          <strong>智能排期</strong>
+          一次输入「明天九点做原型，下午三点开会」，也可粘贴多行待办。点「智能排期」为未定时间的项目找空档，核对后再保存。
+        </li>
+        <li>
+          <strong>浏览知识</strong>
+          「知识库」里可以切换笔记、资料库、图谱和分类。「智能整理」下有整理任务和助手记录。「长期记忆」下有每日回顾、时间线和个人画像。
+        </li>
+        <li>
+          <strong>操作 Mac</strong>试试「打开日历，然后打开下载文件夹，最后让 Safari 和 Jarvis
+          分屏」。在 Mac 确认执行顺序，点浮窗的「停止」可取消后续步骤。
+        </li>
+        <li>
+          <strong>窗口与截图</strong>点「操作 Mac →
+          窗口与截图」选取一份画面。在本机核对后，可以摘录文字做待办，也可以选择「带图提问」。
+        </li>
+        <li>
           <strong>收集资料</strong>拖到侧栏的导入区保存原件，或按 ⌘ / Ctrl + J 新建笔记。
         </li>
         <li>
-          <strong>查找与对比</strong>在资料库按图注查找、找相似图或启用本机画面检索。勾选多份资料对比提问，点表格里的取值看原文。打开资料可关联已有笔记，在图谱设置里选择「资料关联」。
+          <strong>查找与对比</strong>
+          在资料库按图注查找、找相似图或启用本机画面检索。勾选多份资料对比提问，点表格里的取值看原文。打开资料可关联已有笔记，在图谱设置里选择「资料关联」。
         </li>
         <li>
           <strong>检索与问答</strong>按 ⌘ / Ctrl + K
@@ -158,8 +192,8 @@ function Intro({
         </li>
         <li>
           <strong>整理知识</strong>
-          有用的回答可先「存为建议」。在「智能整理」里批量识别图片，用「深度检查」找重复、冲突和过期提醒，再让 Codex 或
-          WorkBuddy 建立导航或按时段总结。
+          有用的回答可先「存为建议」。在「智能整理」里批量识别图片，用「深度检查」找重复、冲突和过期提醒，再让
+          Codex 或 WorkBuddy 建立导航或按时段总结。
         </li>
       </ol>
       <div className="gd-shortcuts">
@@ -647,7 +681,10 @@ function Setup({ db }: { db: Workspace }) {
             {selected.name} 已配置
             {selected.access !== 'unknown' ? ' · ' + levels[selected.access][0] : ''}
           </strong>
-          <div>已匹配本机配置，连接状态请在助手中验证。更改权限请在客户端调整后刷新状态。</div>
+          <div>
+            已匹配本机配置。新开对话后可用 project_brief
+            查看项目记忆与共享待办。更改权限请在客户端调整后刷新状态。
+          </div>
         </div>
       ) : (
         <>

@@ -11,7 +11,7 @@
   gap: 8px;
 }
 .ms-form h3 svg {
-  color: #c05025;
+  color: var(--night-ember, #c05025);
 }
 .ms-fields {
   display: grid;
@@ -19,7 +19,7 @@
   gap: 12px;
   margin: 6px 0;
   font-size: 13px;
-  color: #51565b;
+  color: var(--night-label, #51565b);
 }
 .ms-fields label {
   min-width: 0;
@@ -30,10 +30,10 @@
   height: 38px;
   margin-top: 4px;
   padding: 0 10px;
-  border: 1px solid #dedfdf;
+  border: 1px solid var(--night-edge, #dedfdf);
   border-radius: 9px;
   font-size: 13px;
-  color: #272929;
+  color: var(--ink);
 }
 .ms-fields :disabled {
   background: var(--paper);
@@ -52,12 +52,12 @@
   padding: 10px 12px;
   border-radius: 9px;
   font-size: 13px;
-  color: #54595e;
+  color: var(--night-label, #54595e);
   background: var(--paper);
 }
 .ms-consent:has(:checked) {
-  color: #683e23;
-  background: #fff4ea;
+  color: var(--night-ember, #683e23);
+  background: var(--night-gold-soft, #fff4ea);
 }
 .ms-consent input {
   width: 16px;
@@ -71,7 +71,7 @@
   bottom: -26px;
   margin: 0 calc(-1 * var(--gd-pad)) -26px;
   padding: 14px var(--gd-pad) 18px;
-  background: white;
+  background: var(--surface);
   border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 12px;
@@ -114,9 +114,9 @@
   display: inline-flex;
   align-items: center;
   margin-block: 4px;
-  background: white;
+  background: var(--surface);
   text-decoration: none;
-  border: 1px solid #c7daf4;
+  border: 1px solid var(--night-tint-edge, #c7daf4);
   border-radius: 8px;
   font-weight: 550;
 }
@@ -126,7 +126,7 @@
   border-radius: 7px;
 }
 .ms-client a {
-  color: #2261ad;
+  color: var(--night-blue, #2261ad);
 }
 .ms-client details {
   font-size: 12px;
