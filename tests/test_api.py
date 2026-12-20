@@ -20,6 +20,15 @@ def api(tmp_path):
         yield client
 
 
+def test_workspace_view_invalidates_on_app_upgrade_without_note_changes(api, monkeypatch):
+    before = api.get("/api/changes?view=true").json()
+    monkeypatch.setattr("jarvis.api.__version__", "999.0.0")
+    after = api.get("/api/changes?view=true").json()
+    assert before["__governance"] != after["__governance"]
+    assert after["__governance"] == api.get("/api/workspace").json()["governanceVersion"]
+    assert api.get("/api/changes").json() == {}
+
+
 def capture(api, title, body, **kwargs):
     result = api.post("/api/notes", json=dict(title=title, body=body, **kwargs))
     assert result.status_code == 200, result.text

@@ -45,7 +45,7 @@ def call(server, tool, **kwargs):
     return payload
 
 
-def test_only_seven_read_tools_and_no_write_to_disk(vault):
+def test_only_eight_read_tools_and_no_write_to_disk(vault):
     before = {p: p.read_bytes() for p in vault.root.rglob("*") if p.is_file()}
     server = create_server(vault.root)
     tools = asyncio.run(server.list_tools())
@@ -54,6 +54,7 @@ def test_only_seven_read_tools_and_no_write_to_disk(vault):
         "read_note",
         "related_notes",
         "recall_context",
+        "project_brief",
         "daily_brief",
         "organize_brief",
         "knowledge_health",
