@@ -1,6 +1,10 @@
 import AppKit
 
-// Render the web client's 12-petal mark on a rounded macOS icon tile.
+// Keep every Dock size tied to the same artwork as the sidebar and chat.
+guard let artwork = NSImage(contentsOfFile: "../web/public/jarvis.png") else {
+    fatalError("Missing Jarvis artwork")
+}
+
 func render(size: Int, file: URL) throws {
     let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: size, pixelsHigh: size,
         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
@@ -16,19 +20,9 @@ func render(size: Int, file: URL) throws {
     NSColor.white.setFill()
     NSBezierPath(roundedRect: CGRect(x: 5, y: 5, width: 54, height: 54), xRadius: 12, yRadius: 12).fill()
     context.setShadow(offset: .zero, blur: 0, color: nil)
-    context.translateBy(x: 32, y: 32)
-    context.scaleBy(x: 1.23, y: 1.23)
-    context.setFillColor(NSColor(srgbRed: 0.94, green: 0.39, blue: 0.21, alpha: 1).cgColor)
-    for _ in 0..<12 {
-        context.move(to: CGPoint(x: -3.5, y: 17.5))
-        context.addQuadCurve(to: CGPoint(x: 3.5, y: 17.5), control: CGPoint(x: 0, y: 19))
-        context.addLine(to: CGPoint(x: 1.7, y: 5.2))
-        context.addLine(to: CGPoint(x: 0, y: 1.4))
-        context.addLine(to: CGPoint(x: -1.7, y: 5.2))
-        context.closePath()
-        context.fillPath()
-        context.rotate(by: .pi / 6)
-    }
+    graphics.imageInterpolation = .high
+    artwork.draw(in: CGRect(x: 5, y: 3, width: 54, height: 54), from: .zero,
+                 operation: .sourceOver, fraction: 1)
     NSGraphicsContext.restoreGraphicsState()
     try bitmap.representation(using: .png, properties: [:])!.write(to: file)
 }

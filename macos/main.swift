@@ -70,6 +70,14 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     private var browser: WKWebView?
     private var smokeFile: URL?
     private var connecting = false
+    private let dictation = Dictation()
+    private var reminders: Reminders?
+    private var pendingEvent: String?
+    private var workspaceReady = false
+    private var run: MacRun?
+    private var reader: ScreenReader?
+    private var hasDesktopSheet: Bool { run != nil || reader != nil }
+    private var menuItem: NSStatusItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         do {
@@ -79,7 +87,13 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
             }
             let settings = try configure()
             service = Service(settings)
-            if !smoke { showWindow(settings) }
+            if !smoke, let service = service {
+                showWindow(settings)
+                applyAppearance(WorkspaceBridge.appearance)
+                reminders = Reminders(service, status: { [weak self] state in
+                    self?.browser?.sendJarvisEvent("jarvis-notifications", state)
+                }, reveal: { [weak self] in self?.showReminders() })
+            }
             connect()
         } catch CocoaError.userCancelled {
             NSApp.terminate(nil)
@@ -136,11 +150,91 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
                                      ("粘贴", "paste:", "v"), ("全选", "selectAll:", "a")] {
             edit.addItem(withTitle: title, action: Selector(action), keyEquivalent: key)
         }
+        let assistant = menu("个人助理")
+        assistant.addItem(withTitle: "添加待办…", action: #selector(addTodo), keyEquivalent: "T")
+        assistant.addItem(withTitle: "提醒中心", action: #selector(showReminders), keyEquivalent: "")
+        assistant.addItem(.separator())
+        let menuBar = assistant.addItem(withTitle: "在菜单栏显示 Jarvis", action: #selector(toggleMenuItem(_:)), keyEquivalent: "")
+        menuBar.state = UserDefaults.standard.bool(forKey: "hideMenuBarItem") ? .off : .on
         let view = menu("窗口")
+        view.addItem(withTitle: "显示 Jarvis", action: #selector(bringForward), keyEquivalent: "0")
         view.addItem(withTitle: "重新连接", action: #selector(reload), keyEquivalent: "r")
         view.addItem(withTitle: "最小化", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
         view.addItem(withTitle: "关闭窗口", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         NSApp.mainMenu = bar
+        if menuBar.state == .on { showMenuItem() }
+    }
+
+    @objc private func toggleMenuItem(_ sender: NSMenuItem) {
+        if let item = menuItem {
+            NSStatusBar.system.removeStatusItem(item)
+            menuItem = nil
+        } else {
+            showMenuItem()
+        }
+        sender.state = menuItem == nil ? .off : .on
+        UserDefaults.standard.set(menuItem == nil, forKey: "hideMenuBarItem")
+    }
+
+    private func showMenuItem() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        // Vector silhouette with transparent eyes for the system's light and dark menu bars.
+        let glyph = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
+            let path = NSBezierPath()
+            path.move(to: NSPoint(x: 1.8, y: 14))
+            path.curve(to: NSPoint(x: 6, y: 2.3), controlPoint1: NSPoint(x: 0, y: 9), controlPoint2: NSPoint(x: 1, y: 3.6))
+            path.curve(to: NSPoint(x: 15, y: 4.1), controlPoint1: NSPoint(x: 10.4, y: 1), controlPoint2: NSPoint(x: 13.3, y: 0.3))
+            path.curve(to: NSPoint(x: 12.2, y: 16.4), controlPoint1: NSPoint(x: 18.4, y: 11.2), controlPoint2: NSPoint(x: 17.4, y: 17.4))
+            path.curve(to: NSPoint(x: 1.8, y: 14), controlPoint1: NSPoint(x: 6, y: 14), controlPoint2: NSPoint(x: 4.1, y: 18.4))
+            path.close()
+            path.windingRule = .evenOdd
+            for x in [7, 11.5] {
+                path.appendOval(in: NSRect(x: x, y: 7, width: 3.4, height: 3.8))
+            }
+            path.fill()
+            return true
+        }
+        glyph.isTemplate = true
+        item.button?.image = glyph
+        item.button?.toolTip = appName
+        item.button?.setAccessibilityLabel(appName)
+        let menu = NSMenu()
+        for (title, selector) in [("打开 Jarvis", #selector(bringForward)), ("添加待办…", #selector(addTodo)),
+                                  ("提醒中心", #selector(showReminders))] {
+            menu.addItem(withTitle: title, action: selector, keyEquivalent: "").target = self
+        }
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "退出 Jarvis", action: #selector(NSApp.terminate(_:)), keyEquivalent: "").target = NSApp
+        item.menu = menu
+        menuItem = item
+    }
+
+    private func applyAppearance(_ name: String) {
+        window?.appearance = name == "dark" ? NSAppearance(named: .darkAqua) :
+                           name == "light" ? NSAppearance(named: .aqua) : nil
+    }
+
+    @objc private func bringForward() {
+        NSApp.activate(ignoringOtherApps: true)
+        window?.deminiaturize(nil)
+        window?.makeKeyAndOrderFront(nil)
+    }
+
+    private func deliver(_ event: String) {
+        bringForward()
+        if workspaceReady, let browser = browser {
+            browser.sendJarvisEvent(event)
+        } else {
+            pendingEvent = event
+        }
+    }
+
+    @objc private func showReminders() { deliver("jarvis-open-alerts") }
+    @objc private func addTodo() { deliver("jarvis-add-todo") }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        bringForward()
+        return true
     }
 
     @objc private func showConfig() {
@@ -158,9 +252,9 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
             let config = WKWebViewConfiguration()
             config.websiteDataStore = .nonPersistent()
             config.preferences.javaScriptCanOpenWindowsAutomatically = false
+            WorkspaceBridge.install(in: config.userContentController, handler: self)
             config.userContentController.add(self, contentWorld: .defaultClient, name: "dragToolbar")
             config.userContentController.addUserScript(WKUserScript(source: """
-                document.documentElement.dataset.native = 'mac';
                 document.addEventListener('mousedown', e => {
                   if (e.isTrusted && e.button === 0 && e.target.closest('.top,.brand') &&
                       !e.target.closest('button,a,input,select,textarea,dialog')) {
@@ -172,6 +266,8 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
             let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 1200, height: 800), configuration: config)
             view.navigationDelegate = self
             view.uiDelegate = self
+            dictation.cancel()
+            workspaceReady = false
             browser = view
             window?.contentView = view
             window?.makeFirstResponder(view)
@@ -207,21 +303,108 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        NSApp.terminate(nil)
+        if hasDesktopSheet { stopMac(); return false }
+        stopSpeech()
+        sender.orderOut(nil)
         return false
     }
 
+    private func stopMac() {
+        run?.cancel()
+        reader?.cancel()
+    }
+
+    private func stopSpeech() {
+        stopMac()
+        dictation.cancel()
+        browser?.sendJarvisEvent("jarvis-hide")
+    }
+
+    func windowWillMiniaturize(_ notification: Notification) { stopSpeech() }
+    func applicationWillHide(_ notification: Notification) { stopSpeech() }
+    func applicationDidBecomeActive(_ notification: Notification) { reminders?.sync() }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        stopMac()
         guard browser != nil else { return .terminateNow }
         confirmLeaving { sender.reply(toApplicationShouldTerminate: $0) }
         return .terminateLater
     }
 
-    func applicationWillTerminate(_ notification: Notification) { service?.close() }
+    func applicationWillTerminate(_ notification: Notification) {
+        stopMac()
+        dictation.cancel()
+        reminders?.stop()
+        service?.close()
+    }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        if message.name == "dragToolbar", message.frameInfo.isMainFrame, message.webView === browser {
-            window?.dragFromToolbar()
+        guard message.frameInfo.isMainFrame, let view = browser, message.webView === view,
+              let settings = service?.settings, let url = view.url, settings.accepts(url),
+              url.path == "/" || url.path.isEmpty else { return }
+        if message.name == "dragToolbar" { window?.dragFromToolbar(); return }
+        guard message.name == "workspace",
+              let info = message.body as? [String: String], let action = info["action"],
+              let target = info["target"] else { return }
+        if action == "ready" {
+            workspaceReady = true
+            if let event = pendingEvent {
+                pendingEvent = nil
+                deliver(event)
+            }
+            reminders?.sync()
+            return
+        }
+        if smoke {
+            if ["open", "sequence", "read-window", "read-image", "voice", "notify"].contains(action) {
+                finishSmoke("非用户操作触发了桌面控制。")
+            }
+            return
+        }
+        guard let window = window else { return }
+        switch action {
+        case "appearance":
+            guard ["system", "light", "dark"].contains(target) else { return }
+            UserDefaults.standard.set(target, forKey: "appearance")
+            applyAppearance(target)
+        case "sync": reminders?.sync()
+        case "notify": if window.isKeyWindow { reminders?.enable() }
+        case "mute-notifications": if window.isKeyWindow { reminders?.disable() }
+        case "voice":
+            guard window.isKeyWindow, target.count <= 100 else { return }
+            dictation.start { [weak view] stage, text in
+                view?.sendJarvisEvent("jarvis-speech", ["id": target, "stage": stage, "text": text])
+            }
+        case "end": dictation.stop()
+        case "cancel": dictation.cancel()
+        case "stop-mac": stopMac()
+        case "read-window", "read-image":
+            let result: ScreenReader.Reply = { [weak view] destination, text in
+                view?.sendJarvisEvent("jarvis-reading", ["destination": destination, "text": text])
+            }
+            guard window.isKeyWindow, !hasDesktopSheet, target.isEmpty || target == "picture" else {
+                result("", "请回到 Jarvis 并重新选择。")
+                return
+            }
+            reader = ScreenReader(window: window) { [weak self] destination, text in
+                self?.reader = nil
+                result(destination, text)
+            }
+            reader?.choose(fromFile: action == "read-image", includeImage: target == "picture")
+        default:
+            let reply: (Bool, String) -> Void = { [weak view] success, message in
+                view?.sendJarvisEvent("jarvis-mac-result", ["ok": success, "message": message])
+            }
+            guard window.isKeyWindow, !hasDesktopSheet,
+                  let steps = MacAction.parse(action, target) else {
+                reply(false, "请回到 Jarvis 并重新选择操作。")
+                return
+            }
+            run = MacRun(steps) { [weak self] success, message in
+                self?.run = nil
+                reply(success, message)
+            }
+            run?.confirm(window: window, vault: settings.vault)
         }
     }
 
@@ -232,6 +415,12 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
 
     func windowDidEnterFullScreen(_ notification: Notification) { updateToolbar() }
     func windowDidExitFullScreen(_ notification: Notification) { updateToolbar() }
+
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        stopMac()
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { stopMac() }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
@@ -264,6 +453,15 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
                  withError error: Error) {
         if (error as NSError).code != NSURLErrorCancelled { fail("无法加载本地页面，请检查服务状态。") }
+    }
+
+    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+                 initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
+                 decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        guard !smoke, type == .microphone, webView === browser, frame.isMainFrame,
+              window?.isKeyWindow == true, origin.protocol == "http", origin.host == "127.0.0.1",
+              origin.port == service?.settings.port else { decisionHandler(.deny); return }
+        decisionHandler(.prompt)
     }
 
     func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
@@ -323,10 +521,33 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     }
 
     private func testDownload(_ view: WKWebView) {
+        guard workspaceReady else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { self.testDownload(view) }
+            return
+        }
         view.evaluateJavaScript("""
             (() => {
-              if (!document.querySelector('#root h1') || !document.querySelector('input[type=file]')) return false;
+              if (!document.querySelector('#root h1')) return false;
+              if (!window.jarvisSmokeStep) {
+                // Page script and synthesized clicks must not reach the host bridge.
+                if (window.webkit?.messageHandlers?.workspace) throw Error('Workspace handler exposed');
+                const dialog = document.createElement('dialog');
+                dialog.className = 'mac-panel';
+                document.body.append(dialog);
+                dialog.showModal();
+                for (const host of ['sequence', 'read-window', 'read-image']) {
+                  const button = document.createElement('button');
+                  button.dataset.host = host;
+                  dialog.append(button);
+                  button.click();
+                }
+                dialog.close();
+                dialog.remove();
+              }
               const steps = [
+                ['个人助理', '.quick-plan .voice-mic'],
+                ['知识库', '.list-tools'],
+                ['知识图谱', '.graph-composer, .empty.first'],
                 ['资料库', '.material-search input'],
                 ['智能整理', '.gov-health'],
                 ['深度检查', '.inspect-head [role="status"]'],
@@ -338,6 +559,29 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
               ];
               const index = window.jarvisSmokeStep || 0;
               if (index && !document.querySelector(steps[index - 1][1])) return false;
+              if (index === 1 && !window.checkedMac) {
+                const panel = document.querySelector('dialog.mac-panel[open]');
+                if (!panel) {
+                  document.querySelector('.top [aria-label="操作 Mac"]')?.click();
+                  return false;
+                }
+                if (!window.checkedSequence) {
+                  const action = panel.querySelector('[data-host="sequence"]');
+                  if (!action || action.disabled || JSON.parse(action.dataset.target)[0]?.target !== 'calendar')
+                    throw Error('Mac sequence preview unavailable');
+                  window.checkedSequence = true;
+                  panel.querySelector('.mac-modes button:last-child').click();
+                  return false;
+                }
+                const picker = panel.querySelector('[data-host="read-window"]');
+                const file = panel.querySelector('[data-host="read-image"]');
+                if (!picker || !file || file.disabled ||
+                    picker.disabled === (document.documentElement.dataset.windowPicker === 'yes'))
+                  throw Error('Local reading controls unavailable');
+                panel.querySelector('header button').click();
+                window.checkedMac = true;
+                return false;
+              }
               if (index < steps.length) {
                 const next = [...document.querySelectorAll('.nav, .profile-tabs button, .gov-tabs button')]
                   .find(button => button.textContent.trim() === steps[index][0]);
@@ -348,6 +592,7 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
               }
               if (document.documentElement.dataset.native !== 'mac' ||
                   document.querySelector('.top').offsetHeight !== 52 ||
+                  !document.querySelector('.compose-tools [aria-label="语音输入"]') ||
                   !document.querySelector('.compose-tools [aria-label="添加文件或图片"]')) return false;
               const a = document.createElement('a');
               a.href = URL.createObjectURL(new Blob([new Uint8Array([0,255,13,10,128])]));
@@ -376,7 +621,7 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
             fputs("FAIL: \(error)\n", stderr)
             exit(1)
         }
-        print("PASS: governance, tasks, memory, knowledge changes, unified toolbar, chat attachments, binary download")
+        print("PASS: personal assistant, Mac sequence and reading controls, isolated bridge, voice button, governance, tasks, memory, knowledge changes, unified toolbar, chat attachments, binary download")
         NSApp.terminate(nil)
     }
 }
