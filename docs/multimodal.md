@@ -1,5 +1,7 @@
 # 图片、文件与 HTML 问答
 
+Mac 桌面版 0.18 起可以在「个人助理 → 操作 Mac → 窗口与截图」中选择一个窗口或一张截图。默认只提取文字。选择「带图提问」并确认预览后，整张画面以 PNG 附到问答草稿，沿用下文的附件外发和清理规则。详见[窗口与截图](assistant.md#窗口与截图)。
+
 从 Jarvis 0.13.0 起，先打开「知识问答」就能使用附件。第一次可以选「本地摘录」，无需登录或下载模型。要让模型看图、总结或设计页面，在左下角切换[问答模型](models.md)。
 
 ## 用一张海报和一份行程表试试
@@ -30,7 +32,7 @@
 如果需要在无字图片里搜「海边的白帆」，可选用 [Chinese-CLIP](https://huggingface.co/Xenova/chinese-clip-vit-base-patch16)。在安装 Jarvis 的虚拟环境中，进入解压后的完整包目录。先安装语义扩展，再主动下载模型。只运行最后一条命令可检查安装情况。
 
 ```sh
-python -m pip install './jarvis_local_kb-0.15.0-py3-none-any.whl[semantic]'
+python -m pip install './jarvis_local_kb-0.18.0-py3-none-any.whl[semantic]'
 jarvis image-model --install
 jarvis image-model
 ```
@@ -90,11 +92,11 @@ jarvis image-model
 
 ## 运行这个版本
 
-使用 Python 3.11 或更新版本。已取得 0.15.0 完整包时，在其解压目录中打开终端，使用专用虚拟环境。升级已有安装请先备份并退出旧服务，再激活原环境。
+使用 Python 3.11 或更新版本。已取得 0.18.0 完整包时，在其解压目录中打开终端，使用专用虚拟环境。升级已有安装请先备份并退出旧服务，再激活原环境。
 
 ```sh
 shasum -a 256 -c SHA256SUMS
-python -m pip install './jarvis_local_kb-0.15.0-py3-none-any.whl[mcp,crypto]'
+python -m pip install './jarvis_local_kb-0.18.0-py3-none-any.whl[mcp,crypto]'
 jarvis --version
 jarvis demo --port 7732 --open
 ```

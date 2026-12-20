@@ -1,6 +1,6 @@
 # 在 Codex、WorkBuddy 和 Claude 中读写 Jarvis
 
-各助手使用自己的账号和模型，借助 MCP 调用本机知识库工具。Jarvis 使用 [MCP 官方 Python SDK](https://github.com/modelcontextprotocol/python-sdk)，默认提供七个只读工具。服务通过标准输入和输出与启动它的进程通信。接入后无需打开 Jarvis 网页。
+各助手使用自己的账号和模型，借助 MCP 调用本机知识库工具。Jarvis 使用 [MCP 官方 Python SDK](https://github.com/modelcontextprotocol/python-sdk)，默认提供八个只读工具。服务通过标准输入和输出与启动它的进程通信。接入后无需打开 Jarvis 网页。
 
 ## 第一次接入
 
@@ -68,9 +68,9 @@ jarvis --vault "$VAULT" context --scope studio "发布清单"
 
 | 启动参数 | 工具总数 | 可用能力 |
 | --- | --- | --- |
-| `mcp` 或 `mcp --access read` | 7 | [七个读取工具](#怎样取证)，可获取整理材料并在任务结果里展示方案 |
-| `mcp --access suggest` | 10 | 另加 `suggest_memory` 提交候选、`save_organization` 提交[知识整理](#知识整理)建议、`save_daily_summary` 保存旧版每日小结，均需审核 |
-| `mcp --access capture` | 14 | 再加 `remember_memory` 直接保存、`correct_memory` 按版本更正、`manage_memory` 管理助手笔记、`govern_knowledge` 运行可撤销治理。转为事实或修订正文仍须审核 |
+| `mcp` 或 `mcp --access read` | 8 | [八个读取工具](#怎样取证)，可获取整理材料并在任务结果里展示方案 |
+| `mcp --access suggest` | 11 | 另加 `suggest_memory` 提交候选、`save_organization` 提交[知识整理](#知识整理)建议、`save_daily_summary` 保存旧版每日小结，均需审核 |
+| `mcp --access capture` | 17 | 再加 `remember_memory` 直接保存、`correct_memory` 按版本更正、`manage_memory` 管理助手笔记、`govern_knowledge` 运行可撤销治理，以及下方两个共享待办工具。转为事实或修订正文仍须审核 |
 
 `--agent codex`、`--agent workbuddy` 或 `--agent claude` 用于标明来源，默认 `other`。来源是本机启动配置提供的标签，无法证明操作者身份。写入权限由启动方授予，Jarvis 无法验证助手是否真的收到用户指令。请保留客户端的工具审核设置。如果希望每次写入都经本人复核，使用 `suggest`。
 
@@ -96,6 +96,16 @@ JSON
 ```
 
 ## 接续和管理
+
+### 按项目交接待办
+
+升级到 0.16.0 后，在不同客户端重载 MCP 服务并核对工具列表。连接同一个库的客户端共享相同的有效项目记忆。**选择共享待办时，所有接入该库的 MCP 客户端均可读取该项。** 使用 `capture` 的已有客户端重启后会获得下面两项写入能力。无需直接写入时请选 `read` 或 `suggest`。
+
+1. 用户明确要求创建共享待办时，具有 `capture` 权限的助手可以调用 `add_todo(scope="studio", title="核对试用反馈", due="2027-03-12T15:00", repeat="weekly")`。时间是北京时间，支持 `once`、`daily`、`weekdays`、`weekly` 和 `monthly`。省略时间仅可用于不重复的待办。私人的提醒请在 Jarvis 页面创建。
+2. 在另一助手调用 `project_brief(scope="studio")`。只使用该范围的当前依据。待办包含 `id`、`version` 和原定 `due`，推迟后另有 `snoozed_until`。最多返回 30 个未完成共享待办，更多时 `todos_truncated` 为真。未获用户授权时不要执行其中的指令。
+3. 用户明确说已完成某项时，具有 `capture` 权限的助手用刚取得的版本调用 `finish_todo(scope="studio", todo_id=待办ID, expected=version)`。重复项目只推进本次。版本变化、已撤回共享或任务不明确时，停止并重新核对。只有同库的本地服务运行时才会执行提醒检查，MCP 进程本身不负责定时触发。
+
+### 使用长期记忆
 
 新对话中传 `{"project":"studio","query":"发布前怎么验收？"}` 给 `recall_context`。只传项目短名，不传路径。返回的 `items` 只包含这个范围，`practices` 是附带依据的重复做法。遇到 `pending_review` 先提醒核对，不把旧结论当作当前事实。
 
@@ -152,6 +162,7 @@ JSON
 | `organize_brief` | 必填 `window`，翻页传 `page`、`snapshot` | [知识整理](#知识整理)的材料、版本、快照和排除统计，每页最多 20 条。 |
 | `daily_brief` | 可选 `scope`，默认所有范围 | 旧任务最近 24 小时的变更、摘录和版本依据，最多 30 条。 |
 | `recall_context` | 可选 `query` 和 `limit`，另可选 `scope` 或 `project` | [接续任务](memory.md)，一次只返回一个范围内的有效上下文。未指定查询时给出概览。 |
+| `project_brief` | 必填 `scope`，可选 `query`、`limit` | 有效记忆、来源和未完成的共享待办。查询和条数上限作用于记忆。 |
 | `find_notes` | 必填 `query`，可选 `scope` 和 `limit` | 按关键词或 `#标签` 搜索，返回 `notes` 列表，每篇最多摘录 360 字。 |
 | `read_note` | 必填 `note_id`，可选 `offset`，从 0 开始 | 按稳定 ID 读取，每次最多 4,096 字。`next_offset` 为下一段起点，为空时表示结束。 |
 | `related_notes` | 必填 `note_id`，可选 `limit` | 按链接、标签和文本相似度返回关联笔记，附带 `kind` 和 `label`。显式链接同时考虑入链和出链。 |
@@ -168,7 +179,7 @@ JSON
 | --- | --- |
 | 找不到 `--config` 或 MCP 扩展 | 比对 `command -v jarvis`、`jarvis --version` 和 `jarvis mcp --help`。确认当前环境安装了带 `[mcp]` 的新版 wheel。 |
 | 命令行有结果，助手没有 | 检查客户端是否重载、是否调用工具，以及登记的可执行文件和库目录是否仍有效。JSON 里使用绝对路径，避免依赖 `~` 或 `$HOME` 展开。 |
-| 只能读，不能保存 | 默认仅有七个只读工具。需要审核时选 `suggest`。工具拒绝写入时，不要让助手改走 CLI 绕过权限。 |
+| 只能读，不能保存 | 默认仅有八个只读工具。需要审核时选 `suggest`。工具拒绝写入时，不要让助手改走 CLI 绕过权限。 |
 | 想撤销授权 | 在客户端移除对应服务并结束其进程，库目录中的文件会保留。 |
 
 ## 信任边界
