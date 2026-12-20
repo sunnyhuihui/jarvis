@@ -4,10 +4,11 @@ import json
 import os
 import sqlite3
 import sys
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 from hashlib import sha256
 from importlib.util import find_spec
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Annotated, Literal
 from urllib.parse import quote
 
@@ -35,6 +36,7 @@ from . import (
     media,
     memory,
     organize,
+    planner,
     tasks,
 )
 from .capture import _SECRET, Memory, capture
@@ -255,6 +257,8 @@ def create_app(
     drafts = chat_files.Drafts(chats)
     providers = Clients() if private else None
     runner = tasks.Tasks(engine, models, providers) if private else None
+    sandbox = TemporaryDirectory(prefix="jarvis-agenda-") if demo and not read_only else None
+    agenda = None if read_only else planner.Agenda(engine, Path(sandbox.name) if sandbox else None)
     executable = Path(sys.executable).with_name("jarvis")
     can_connect = (
         private
@@ -281,8 +285,11 @@ def create_app(
         if watcher:
             watcher.start()
         try:
-            yield
+            with agenda.running() if agenda else nullcontext():
+                yield
         finally:
+            if sandbox:
+                sandbox.cleanup()
             if watcher:
                 watcher.stop()
             if runner:
@@ -325,6 +332,7 @@ def create_app(
                     not in (
                         "/api/ask",
                         "/api/ask/stream",
+                        "/api/dictate",
                         "/api/memory",
                         "/api/search",
                         "/api/library/search",
@@ -341,6 +349,10 @@ def create_app(
                 limit = (
                     MAX_BYTES if request.url.path in ("/api/import", "/api/chat/files") else 6_000_000
                 )
+                if request.url.path == "/api/dictate":
+                    limit = 4 * 1024 * 1024
+                    if not size.isdecimal() or len(size) > 10 or int(size) > limit:
+                        return error(413, "录音请控制在一分钟、4 MiB 以内")
                 if request.url.path in ("/api/models", "/api/models/test", "/api/connections"):
                     if not private:
                         return error(403, "演示和只读模式不允许修改或测试连接")
@@ -365,6 +377,8 @@ def create_app(
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request, exc):
+        if request.url.path.startswith("/api/planner"):
+            return error(422, "请核对提醒时间、重复规则和项目。使用单行标题，避免包含凭证。")
         return error(422, "请求参数不符合要求")
 
     @app.exception_handler(KeyError)
@@ -386,9 +400,14 @@ def create_app(
         }
 
     def view_version(watch_status):
-        # A new day, a new file warning or an inbox error can change the
-        # dashboard without changing any of the Markdown files.
-        state = [str(memory._today()), store.governance_version, store.warnings, watch_status]
+        # Client upgrades and dashboard changes must invalidate open tabs even without a note edit.
+        state = [
+            __version__,
+            str(memory._today()),
+            store.governance_version,
+            store.warnings,
+            watch_status,
+        ]
         return sha256(json.dumps(state, sort_keys=True).encode()).hexdigest()
 
     @app.get("/api/workspace")
@@ -456,6 +475,62 @@ def create_app(
         if data.action == "cancel":
             return providers.cancel(data.provider)
         return providers.login(data.provider, data.method)
+
+    @app.post("/api/dictate")
+    async def dictate(request: Request):
+        audio = await request.body()
+        if len(audio) > 4 * 1024 * 1024:
+            return error(413, "录音请控制在一分钟、4 MiB 以内")
+        return {"text": await run_in_threadpool(media.dictate, audio)}
+
+    @app.get("/api/planner")
+    def schedule():
+        if not agenda:
+            return {
+                "now": planner.now().isoformat(timespec="minutes")[:16],
+                "items": [],
+                "runs": [],
+                "warning": "",
+            }
+        return agenda.list()
+
+    @app.get("/api/planner/project")
+    def project(scope: str):
+        if not 1 <= len(scope) <= 120:
+            raise ValueError("请指定一个项目")
+        if not agenda:
+            return dict(memory.context(engine, scope=scope), todos=[], todos_truncated=False)
+        return agenda.project(scope)
+
+    @app.get("/api/planner/notifications")
+    def notifications():
+        return {
+            "schedule": agenda.notifications() if private else [],
+            "vault_id": models.account,
+            "enabled": private,
+        }
+
+    @app.post("/api/planner")
+    def add_plan(data: planner.Plan):
+        return agenda.create(data)
+
+    @app.post("/api/planner/batch")
+    def add_batch(data: planner.Batch):
+        return agenda.batch(data)
+
+    @app.post("/api/planner/arrange")
+    def arrange(data: planner.Arrange):
+        return agenda.arrange(data)
+
+    @app.get("/api/planner/report")
+    def day_report(period: Literal["morning", "evening"]):
+        if not agenda:
+            return error(403, "只读模式不显示私人安排")
+        return agenda.report(period)
+
+    @app.post("/api/planner/{uid}")
+    def update_plan(uid: str, data: planner.Change):
+        return agenda.change(uid, data)
 
     @app.get("/api/timeline")
     def history_timeline():

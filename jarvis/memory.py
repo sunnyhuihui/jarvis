@@ -259,6 +259,8 @@ def context(
         item.update(
             title=n["title"],
             location=locate(n["body"], item["excerpt"]),
+            agent=n.get("agent"),
+            modified=n["modified"],
             type=n["type"],
             sha256=n["sha256"],
             scope=target,
