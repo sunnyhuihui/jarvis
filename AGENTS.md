@@ -8,6 +8,7 @@
 
 | 排查关键词 | 首先检查 | 主要回归文件（位于 tests/） |
 | --- | --- | --- |
+| 桌面更新、发布签名与升级回退 | macos/UpdateFeed.swift、macos/UpdatePanel.swift、macos/Service.swift、macos/update.py、scripts/sign_update.py | test_desktop_update.py、macos/UpdateChecks.swift、macos/test.py |
 | Mac 连续操作、停止、窗口与截图 | web/src/Desktop.tsx、macos/WorkspaceBridge.swift、macos/MacRun.swift、macos/ScreenReader.swift | web/tests/mac.test.mjs、macos/Checks.swift、macos/test.py |
 | 批量添加、智能排期、晨晚报 | jarvis/planner.py、web/src/DayPlan.tsx、web/src/intent.ts | test_dayplan.py、web/tests/dayplan.test.mjs |
 | 待办、定时任务、项目交接 | jarvis/planner.py、jarvis/mcp_server.py、web/src/Agenda.tsx、web/src/Assistant.tsx | test_planner.py、web/tests/intent.test.mjs |
