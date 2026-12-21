@@ -2,7 +2,7 @@
 <h1 align="center">Jarvis</h1>
 
 <p align="center">
-  <a href="https://github.com/sunnyhuihui/jarvis/releases/tag/v0.18.0"><img src="https://img.shields.io/badge/release-v0.18.0-e96132" alt="v0.18.0"></a>
+  <a href="https://github.com/sunnyhuihui/jarvis/releases/tag/v0.19.0"><img src="https://img.shields.io/badge/release-v0.19.0-e96132" alt="v0.19.0"></a>
   <a href="https://github.com/sunnyhuihui/jarvis/actions/workflows/ci.yml"><img src="https://github.com/sunnyhuihui/jarvis/actions/workflows/ci.yml/badge.svg?branch=main" alt="Verify Jarvis"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3971a5" alt="Python 3.11+">
   <a href="docs/agents.md"><img src="https://img.shields.io/badge/MCP-stdio-7764b5" alt="MCP over stdio"></a>
@@ -25,6 +25,14 @@
 **今天在 Codex 里说「帮我记住」，明天换到 WorkBuddy，也能问「上次怎么搞定的？」**
 
 ![临时演示库里的项目、学习、代码和生活笔记自动连成知识图谱](docs/graph.png)
+
+## 0.19.0 · 让 Jarvis 自己检查更新
+
+[下载 v0.19.0 完整包](https://github.com/sunnyhuihui/jarvis/releases/download/v0.19.0/Jarvis-0.19.0-release.zip) · [安装与升级](docs/desktop.md#安装和升级) · [关闭自动检查或手动更新](docs/desktop.md#软件更新)
+
+**正在使用 0.18 或更早版本？** 请先手动升级一次，安装同版本的 Python wheel 和 Mac 桌面包。安装后应用固定叫 `Jarvis.app`，版本号可以在「关于 Jarvis」里查看。
+
+此后 Mac 版每次启动会向 GitHub 检查一次正式版。如果有新版，Jarvis 会下载并校验完整包，显示版本说明，由你选择「安装并重启」或「稍后」。在「Jarvis → 启动时自动检查更新」可以关闭，随时可点「检查更新…」。服务只在本机运行，无需自建更新服务器。
 
 ## 0.18.0 · 让 Jarvis 帮你操作 Mac
 
@@ -56,7 +64,7 @@
 
 ![资料库里的图片、文档与对比提问，使用虚构资料](docs/materials.png)
 
-试试把 [完整包](https://github.com/sunnyhuihui/jarvis/releases/download/v0.18.0/Jarvis-0.18.0-release.zip) 里的 `观测计划.txt` 和 `变更通知.txt` 一起拖进「知识问答」。选择「本地摘录」，问「集合有什么变化？」。两份文件的时间和入口不同，地点相同。点表格里的取值就能核对那一行。[对照表、引用和隐私说明](docs/multimodal.md#对比多份资料)
+试试把 [完整包](https://github.com/sunnyhuihui/jarvis/releases/download/v0.19.0/Jarvis-0.19.0-release.zip) 里的 `观测计划.txt` 和 `变更通知.txt` 一起拖进「知识问答」。选择「本地摘录」，问「集合有什么变化？」。两份文件的时间和入口不同，地点相同。点表格里的取值就能核对那一行。[对照表、引用和隐私说明](docs/multimodal.md#对比多份资料)
 
 ## 0.14.0 · 把需要你判断的区别标出来
 
@@ -74,7 +82,7 @@
 
 ## 从一堆笔记到可以复用的经验
 
-**[下载 v0.18.0 完整包](https://github.com/sunnyhuihui/jarvis/releases/download/v0.18.0/Jarvis-0.18.0-release.zip)** · [更新说明](https://github.com/sunnyhuihui/jarvis/releases/tag/v0.18.0) · [macOS 安装与升级](docs/desktop.md)
+**[下载 v0.19.0 完整包](https://github.com/sunnyhuihui/jarvis/releases/download/v0.19.0/Jarvis-0.19.0-release.zip)** · [更新说明](https://github.com/sunnyhuihui/jarvis/releases/tag/v0.19.0) · [macOS 安装与升级](docs/desktop.md)
 
 打开[智能整理](docs/governance.md)，看哪些资料还没整理、哪些原文已变化、哪些记忆能用于问答。点「一键治理」在本机摘录原句、收纳参考稿、调整展示分类、折叠副本。觉得不合适，到「操作记录」撤销本批。
 
@@ -120,13 +128,13 @@
 
 Jarvis 支持 **macOS 和 Linux**，界面为简体中文。搜索、图谱和原文问答可以离线用，无需注册、API Key 或下载模型。
 
-准备 **Python 3.11+**，解压 [Jarvis 0.18.0 完整包](https://github.com/sunnyhuihui/jarvis/releases/download/v0.18.0/Jarvis-0.18.0-release.zip)，进入含有 `SHA256SUMS` 的目录。以下命令会校验包内文件，安装自带网页的 wheel、MCP 和加密备份扩展，并启动临时演示库。首次安装需要联网下载依赖。
+准备 **Python 3.11+**，解压 [Jarvis 0.19.0 完整包](https://github.com/sunnyhuihui/jarvis/releases/download/v0.19.0/Jarvis-0.19.0-release.zip)，进入含有 `SHA256SUMS` 的目录。以下命令会校验包内文件，安装自带网页的 wheel、MCP 和加密备份扩展，并启动临时演示库。首次安装需要联网下载依赖。
 
 ```sh
 shasum -a 256 -c SHA256SUMS
 python3 -m venv "$HOME/.jarvis-env"
 source "$HOME/.jarvis-env/bin/activate"
-python -m pip install './jarvis_local_kb-0.18.0-py3-none-any.whl[mcp,crypto]'
+python -m pip install './jarvis_local_kb-0.19.0-py3-none-any.whl[mcp,crypto]'
 jarvis demo --open
 ```
 
@@ -155,11 +163,11 @@ jarvis --vault "$HOME/Jarvis" import "./会议纪要.docx"
 <details>
 <summary><strong>从本地安装包或源码运行</strong></summary>
 
-升级已有安装时，请先[备份知识库](docs/backup.md)，退出桌面端和服务，激活原来的虚拟环境，在解压后的完整包目录中运行以下命令。以下以本地 0.18.0 完整包为例。重启服务后，在助手中重新加载 MCP 工具，核对新增的 `project_brief`。
+升级已有安装时，请先[备份知识库](docs/backup.md)，退出桌面端和服务，激活原来的虚拟环境，在解压后的完整包目录中运行以下命令。以下以本地 0.19.0 完整包为例。重启服务后，在助手中重新加载 MCP 工具，核对新增的 `project_brief`。
 
 ```sh
 shasum -a 256 -c SHA256SUMS
-python -m pip install './jarvis_local_kb-0.18.0-py3-none-any.whl[mcp,crypto]'
+python -m pip install './jarvis_local_kb-0.19.0-py3-none-any.whl[mcp,crypto]'
 ```
 
 从源码构建需要 [uv](https://docs.astral.sh/uv/)、Node.js 24 和 npm。源码压缩包不含编译后的网页，请先构建前端。

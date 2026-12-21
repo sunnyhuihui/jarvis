@@ -78,6 +78,17 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     private var reader: ScreenReader?
     private var hasDesktopSheet: Bool { run != nil || reader != nil }
     private var menuItem: NSStatusItem?
+    private var updated = false
+    private lazy var updates: UpdatePanel = {
+        let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("local.jarvis.knowledge.desktop/Updates")
+        let feed = UpdateFeed(current: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "",
+                              publicKey: Bundle.main.infoDictionary?["JarvisUpdatePublicKey"] as? String ?? "",
+                              cache: cache)
+        let panel = UpdatePanel(feed: feed)
+        panel.onInstall = { [weak self] item, file in self?.installUpdate(item, file) }
+        return panel
+    }()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         do {
@@ -90,6 +101,7 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
             if !smoke, let service = service {
                 showWindow(settings)
                 applyAppearance(WorkspaceBridge.appearance)
+                if let window = window { updates.launch(in: window) }
                 reminders = Reminders(service, status: { [weak self] state in
                     self?.browser?.sendJarvisEvent("jarvis-notifications", state)
                 }, reveal: { [weak self] in self?.showReminders() })
@@ -140,6 +152,9 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         }
         let application = menu(appName)
         application.addItem(withTitle: "关于 " + appName, action: #selector(NSApp.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        application.addItem(withTitle: "检查更新…", action: #selector(checkUpdates), keyEquivalent: "").target = self
+        application.addItem(updates.autoItem)
+        application.addItem(.separator())
         application.addItem(withTitle: "在访达中显示配置", action: #selector(showConfig), keyEquivalent: ",")
         application.addItem(.separator())
         application.addItem(withTitle: "隐藏 Jarvis", action: #selector(NSApp.hide(_:)), keyEquivalent: "h")
@@ -200,7 +215,7 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         item.button?.setAccessibilityLabel(appName)
         let menu = NSMenu()
         for (title, selector) in [("打开 Jarvis", #selector(bringForward)), ("添加待办…", #selector(addTodo)),
-                                  ("提醒中心", #selector(showReminders))] {
+                                  ("提醒中心", #selector(showReminders)), ("检查更新…", #selector(checkUpdates))] {
             menu.addItem(withTitle: title, action: selector, keyEquivalent: "").target = self
         }
         menu.addItem(.separator())
@@ -218,6 +233,49 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         NSApp.activate(ignoringOtherApps: true)
         window?.deminiaturize(nil)
         window?.makeKeyAndOrderFront(nil)
+        if !smoke { updates.showPending() }
+    }
+
+    @objc private func checkUpdates() {
+        guard !smoke, let window = window, !updates.installing else { return }
+        bringForward()
+        updates.manual(in: window)
+    }
+
+    private func installUpdate(_ release: DesktopRelease, _ file: URL) {
+        guard !connecting, !hasDesktopSheet, workspaceReady, let view = browser, let service = service else {
+            updates.installFailed("请等待本机服务连接完成，并先结束正在进行的 Mac 操作。")
+            return
+        }
+        view.evaluateJavaScript("""
+            !!document.querySelector('.app') && !document.querySelector(
+              'dialog[open]:not(.guide), [data-unsaved], [data-answering], .voice-live'
+            )
+            """) { [self] result, error in
+            guard error == nil, result as? Bool == true, view === browser else {
+                updates.installFailed("请先保存草稿、完成提问并关闭其他对话框，再安装更新。")
+                return
+            }
+            let destination = Bundle.main.bundleURL
+            service.installUpdate(release, file: file) { [self] issue in
+                if let issue = issue { updates.installFailed(issue.localizedDescription); return }
+                updated = true
+                try? FileManager.default.removeItem(at: file)
+                let config = NSWorkspace.OpenConfiguration()
+                config.createsNewApplicationInstance = true
+                NSWorkspace.shared.openApplication(at: destination, configuration: config) { _, error in
+                    DispatchQueue.main.async {
+                        if error != nil {
+                            let alert = NSAlert()
+                            alert.messageText = "更新已安装"
+                            alert.informativeText = "未能自动重启。请从「应用程序」重新打开 Jarvis。"
+                            alert.runModal()
+                        }
+                        NSApp.terminate(nil)
+                    }
+                }
+            }
+        }
     }
 
     private func deliver(_ event: String) {
@@ -241,7 +299,10 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         NSWorkspace.shared.activateFileViewerSelecting([Settings.location])
     }
 
-    @objc private func reload() { confirmLeaving { if $0 { self.connect() } } }
+    @objc private func reload() {
+        guard !updates.installing else { return }
+        confirmLeaving { if $0 { self.connect() } }
+    }
 
     private func connect() {
         guard let service = service, !connecting else { return }
@@ -322,9 +383,22 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
 
     func windowWillMiniaturize(_ notification: Notification) { stopSpeech() }
     func applicationWillHide(_ notification: Notification) { stopSpeech() }
-    func applicationDidBecomeActive(_ notification: Notification) { reminders?.sync() }
+    func applicationDidBecomeActive(_ notification: Notification) {
+        reminders?.sync()
+        if !smoke { updates.showPending() }
+    }
+
+    func windowDidEndSheet(_ notification: Notification) {
+        if !smoke { updates.showPending() }
+    }
+
+    func windowDidDeminiaturize(_ notification: Notification) {
+        if !smoke { updates.showPending() }
+    }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if updated { return .terminateNow }
+        if !smoke && updates.installing { return .terminateCancel }
         stopMac()
         guard browser != nil else { return .terminateNow }
         confirmLeaving { sender.reply(toApplicationShouldTerminate: $0) }
@@ -356,13 +430,14 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
             return
         }
         if smoke {
-            if ["open", "sequence", "read-window", "read-image", "voice", "notify"].contains(action) {
+            if ["open", "sequence", "read-window", "read-image", "voice", "notify", "check-update"].contains(action) {
                 finishSmoke("非用户操作触发了桌面控制。")
             }
             return
         }
         guard let window = window else { return }
         switch action {
+        case "check-update": if window.isKeyWindow { checkUpdates() }
         case "appearance":
             guard ["system", "light", "dark"].contains(target) else { return }
             UserDefaults.standard.set(target, forKey: "appearance")
@@ -541,6 +616,9 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
                   dialog.append(button);
                   button.click();
                 }
+                dialog.className = 'guide';
+                dialog.innerHTML = '<div class="gd-intro"><button data-host="check-update">检查更新</button></div>';
+                dialog.querySelector('button').click();
                 dialog.close();
                 dialog.remove();
               }

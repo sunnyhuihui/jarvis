@@ -150,6 +150,95 @@ final class Service: NSObject, URLSessionTaskDelegate {
         }.resume()
     }
 
+    func installUpdate(_ release: DesktopRelease, file: URL, completion: @escaping (Error?) -> Void) {
+        let manager = FileManager.default
+        let location = manager.homeDirectoryForCurrentUser.appendingPathComponent("Applications/Jarvis.app")
+        let entry = URL(fileURLWithPath: settings.executable).resolvingSymlinksInPath()
+        let bin = entry.deletingLastPathComponent()
+        let python = bin.appendingPathComponent("python")
+        guard Bundle.main.bundleURL.standardizedFileURL.path == location.standardizedFileURL.path,
+              let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
+              release.newer(than: current), let helper = Bundle.main.url(forResource: "update", withExtension: "py"),
+              entry.lastPathComponent == "jarvis", bin.lastPathComponent == "bin",
+              manager.isExecutableFile(atPath: python.path),
+              manager.fileExists(atPath: bin.deletingLastPathComponent().appendingPathComponent("pyvenv.cfg").path)
+        else {
+            completion(DesktopError("当前安装位置或 Python 环境不支持自动升级。请点「显示安装包」按随包说明更新。"))
+            return
+        }
+        let process = Process()
+        process.executableURL = python
+        process.arguments = ["-I", "-B", helper.path, file.path, release.sha256, current,
+                             release.version, String(settings.port)]
+        process.currentDirectoryURL = URL(fileURLWithPath: "/")
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        process.environment = ProcessInfo.processInfo.environment.filter {
+            ["HOME", "PATH", "LANG", "TMPDIR"].contains($0.key)
+        }
+        pauseForUpdate { [self] result in
+            switch result {
+            case .failure(let error): completion(error)
+            case .success(let resume):
+                let failed = {
+                    let issue = DesktopError("更新未完成。请检查虚拟环境和磁盘空间，或点「显示安装包」手动更新。")
+                    if resume { self.connect { completion($0 ?? issue) } }
+                    else { completion(issue) }
+                }
+                process.terminationHandler = { task in
+                    DispatchQueue.main.async {
+                        if task.terminationStatus == 0 { completion(nil) } else { failed() }
+                    }
+                }
+                do { try process.run() }
+                catch { failed() }
+            }
+        }
+    }
+
+    /// Stop only the child we own. A separately started server must be stopped by its owner.
+    func pauseForUpdate(_ completion: @escaping (Result<Bool, Error>) -> Void) {
+        var request = URLRequest(url: settings.origin.appendingPathComponent("api/tasks"))
+        request.setValue("1", forHTTPHeaderField: "X-Jarvis")
+        session.dataTask(with: request) { [self] data, response, error in
+            guard !closed else { return }
+            guard let process = child, process.isRunning else {
+                if (error as? URLError)?.code == .cannotConnectToHost { completion(.success(false)) }
+                else {
+                    completion(.failure(DesktopError("请先停止独立启动的 Jarvis 服务（端口 \(settings.port)），再点「安装并重启」。")))
+                }
+                return
+            }
+            struct History: Decodable {
+                struct Job: Decodable { let state: String }
+                let jobs: [Job]
+            }
+            guard error == nil, (response as? HTTPURLResponse)?.statusCode == 200, let bytes = data,
+                  let history = try? JSONDecoder().decode(History.self, from: bytes) else {
+                completion(.failure(DesktopError("未能确认本机服务的状态，请稍后重试。")))
+                return
+            }
+            guard !history.jobs.contains(where: { ["queued", "running", "pausing"].contains($0.state) }) else {
+                completion(.failure(DesktopError("知识整理任务尚未结束。请先等待完成或暂停，再安装更新。")))
+                return
+            }
+            process.terminate()
+            let deadline = Date().addingTimeInterval(20)
+            func waitForExit() {
+                if !process.isRunning {
+                    self.child = nil
+                    completion(.success(true))
+                } else if Date() >= deadline {
+                    completion(.failure(DesktopError("服务仍在退出，未开始安装。请稍后重试。")))
+                } else {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: waitForExit)
+                }
+            }
+            waitForExit()
+        }.resume()
+    }
+
     func close() {
         closed = true
         session.invalidateAndCancel()

@@ -26,6 +26,8 @@ enum WorkspaceBridge {
               const {host, target, voice} = button.dataset;
               if (host === 'voice' && button.matches('.voice-input .voice-mic')) {
                 publish(host, voice || '');
+              } else if (host === 'check-update' && button.closest('dialog.guide[open] .gd-intro')) {
+                publish(host);
               } else if (['notify','mute-notifications'].includes(host) && button.closest('dialog.alarm-center[open]')) {
                 publish(host);
               } else if (host === 'open' && ['codex','workbuddy','claude'].includes(target) &&

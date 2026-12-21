@@ -1,7 +1,7 @@
 <p align="center"><img src="web/public/jarvis.svg" alt="Jarvis" width="150"></p>
 <h1 align="center">Jarvis</h1>
 
-<p align="center"><a href="README.md">简体中文</a> · <a href="#quick-start">Quick start</a> · <a href="#connect-an-agent">Connect an agent</a> · <a href="#try-it-from-source">Build from source</a> · <a href="https://github.com/sunnyhuihui/jarvis/releases/tag/v0.18.0">Releases</a></p>
+<p align="center"><a href="README.md">简体中文</a> · <a href="#quick-start">Quick start</a> · <a href="#connect-an-agent">Connect an agent</a> · <a href="#try-it-from-source">Build from source</a> · <a href="https://github.com/sunnyhuihui/jarvis/releases/tag/v0.19.0">Releases</a></p>
 
 ## I built the part of Jarvis I wanted most
 
@@ -12,6 +12,12 @@ That’s a simple thing to ask an assistant. Try saying it in a fresh chat, espe
 Watching *Iron Man*, I always wanted to be able to pick up a conversation with Jarvis right where I left off. I liked the idea of Obsidian’s local files, links and graph, but I never got comfortable with the routine of organizing notes. So I built my own take on **Obsidian + an LLM**. The notes live on my computer, and the assistants I choose can work from the same Markdown files.
 
 ![Graph of fictional product, engineering, reading and daily-life notes](docs/graph.png)
+
+## Desktop updates in 0.19.0
+
+[Download the complete bundle](https://github.com/sunnyhuihui/jarvis/releases/download/v0.19.0/Jarvis-0.19.0-release.zip). Upgrade both the Python wheel and the Mac app manually once if coming from 0.18 or earlier. The application is now always named `Jarvis.app`.
+
+On each launch, the Mac app checks the signed update feed on GitHub Releases. It downloads a newer stable bundle, verifies it and shows the release notes. Installation and restart require confirmation. In the Jarvis menu, uncheck **启动时自动检查更新** to disable automatic requests, or use **检查更新…** at any time. [Installation and limits](docs/desktop.md#软件更新)
 
 ## Work across Mac apps in 0.18.0
 
@@ -77,13 +83,13 @@ The optional [macOS desktop preview](docs/desktop.md) requires macOS 13+ and a m
 
 ## Quick start
 
-Use Python 3.11 or later on Linux or macOS. Download the [v0.18.0 release bundle](https://github.com/sunnyhuihui/jarvis/releases/download/v0.18.0/Jarvis-0.18.0-release.zip), extract it and open the directory containing `SHA256SUMS`. The commands below verify the files and install the web client, MCP and encrypted backups. You can also [build from source](#try-it-from-source).
+Use Python 3.11 or later on Linux or macOS. Download the [v0.19.0 release bundle](https://github.com/sunnyhuihui/jarvis/releases/download/v0.19.0/Jarvis-0.19.0-release.zip), extract it and open the directory containing `SHA256SUMS`. The commands below verify the files and install the web client, MCP and encrypted backups. You can also [build from source](#try-it-from-source).
 
 ```sh
 shasum -a 256 -c SHA256SUMS
 python3 -m venv "$HOME/.jarvis-env"
 source "$HOME/.jarvis-env/bin/activate"
-python -m pip install './jarvis_local_kb-0.18.0-py3-none-any.whl[mcp,crypto]'
+python -m pip install './jarvis_local_kb-0.19.0-py3-none-any.whl[mcp,crypto]'
 jarvis demo --open
 ```
 

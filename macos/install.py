@@ -55,14 +55,19 @@ def unpack(package, stage):
             ):
                 raise ValueError("安装包包含不安全的路径")
             roots.add(path.parts[0])
-        if len(roots) != 1 or not (name := re.fullmatch(rf"Jarvis ({VERSION})\.app", roots.pop())):
-            raise ValueError("请选择包含一个带版本号的 Jarvis 应用的安装包")
+        if roots != {"Jarvis.app"}:
+            raise ValueError("请选择仅包含 Jarvis.app 的新版安装包")
     subprocess.run(["/usr/bin/ditto", "-x", "-k", package, stage], check=True)
-    app = stage / name[0]
-    if bundle_version(app) != name[1]:
+    app = stage / "Jarvis.app"
+    version = bundle_version(app)
+    label = re.fullmatch(rf"Jarvis-({VERSION})-macos-universal\.zip", package.name)
+    if not version or (label and label[1] != version):
         raise ValueError("应用标识或版本不符")
     verify(app)
-    return app, name[1]
+    info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+    if info.get("CFBundleName") != "Jarvis" or info.get("CFBundleDisplayName") != "Jarvis":
+        raise ValueError("请选择名称为 Jarvis 的新版桌面应用")
+    return app, version
 
 
 def install(package, home):
@@ -79,20 +84,26 @@ def install(package, home):
             current = bundle_version(old)
             if not current:
                 continue
+            if old.parent == apps and old.name not in {"Jarvis.app", f"Jarvis {current}.app"}:
+                continue
             if old.parent != apps and old.parent.name != f"Jarvis-{current}":
                 continue
             if tuple(map(int, current.split("."))) > tuple(map(int, version.split("."))):
                 raise ValueError(f"已安装更新的 Jarvis {current}，已取消降级")
             verify(old)
-            if old == target and all(
-                (old / path).is_file()
-                and (incoming / path).is_file()
-                and filecmp.cmp(old / path, incoming / path, shallow=False)
-                for path in ("Contents/MacOS/Jarvis", "Contents/_CodeSignature/CodeResources")
+            if (
+                old == target
+                and current == version
+                and all(
+                    (old / path).is_file()
+                    and (incoming / path).is_file()
+                    and filecmp.cmp(old / path, incoming / path, shallow=False)
+                    for path in ("Contents/MacOS/Jarvis", "Contents/_CodeSignature/CodeResources")
+                )
             ):
                 continue
             previous.append((old, current))
-        if target.is_symlink() or (target.exists() and bundle_version(target) != version):
+        if target.is_symlink() or (target.exists() and not bundle_version(target)):
             raise ValueError("安装位置已被其他文件占用，不会覆盖")
 
         # Back up every candidate before moving any app. Never move its enclosing folder.

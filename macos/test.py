@@ -3,6 +3,7 @@
 import json
 import plistlib
 import shlex
+import shutil
 import socket
 import subprocess
 import sys
@@ -57,6 +58,9 @@ with TemporaryDirectory(prefix="jarvis-desktop-") as root:
                 for name in (
                     "Checks.swift",
                     "Service.swift",
+                    "UpdateFeed.swift",
+                    "UpdateChecks.swift",
+                    "UpdatePanel.swift",
                     "Reminders.swift",
                     "MacActions.swift",
                     "MacRun.swift",
@@ -77,7 +81,7 @@ with TemporaryDirectory(prefix="jarvis-desktop-") as root:
         version = info["CFBundleShortVersionString"]
         assert info["NSMicrophoneUsageDescription"] and info["NSSpeechRecognitionUsageDescription"]
         assert info["CFBundleIdentifier"] == BUNDLE
-        assert info["CFBundleName"] == info["CFBundleDisplayName"] == target.stem == f"Jarvis {version}"
+        assert info["CFBundleName"] == info["CFBundleDisplayName"] == target.stem == "Jarvis"
         old = target.parent / f"Jarvis-{version}"
         old.mkdir()
         target.rename(old / "Jarvis.app")
@@ -89,19 +93,23 @@ with TemporaryDirectory(prefix="jarvis-desktop-") as root:
         else:
             raise AssertionError("Installer must refuse an occupied destination")
         target.rmdir()
-        unrelated = target.parent / "Jarvis.app"
-        unrelated.mkdir()
+        # Also migrate an app installed directly under its old versioned name.
+        assert install(APP, test) == target
+        versioned = target.rename(target.with_name(f"Jarvis {version}.app"))
+        unrelated = target.parent / "Jarvis Connect.app"
+        shutil.copytree(versioned, unrelated)  # A deliberately renamed copy also stays in place.
         assert install(APP, test) == install(APP, test) == target
-        assert unrelated.is_dir() and not old.exists()
+        assert unrelated.is_dir() and not old.exists() and not versioned.exists()
         backups = test / "Library/Application Support/Jarvis/desktop-backups"
-        assert len(list(backups.glob("*.zip"))) == 1
-        print(f"PASS: versioned Jarvis {version}, legacy migration and idempotent install")
+        assert len(list(backups.glob("*.zip"))) == 2
+        print(f"PASS: stable Jarvis.app ({version}), legacy migration and idempotent install")
         APP = target
     BINARY = APP / "Contents/MacOS/Jarvis" if APP.is_dir() else APP
     if APP.is_dir():
         helper = APP / "Contents/Helpers/Recognize"
         for tool in (BINARY, helper):
-            subprocess.run(["xcrun", "lipo", tool, "-verify_arch", "arm64", "x86_64"], check=True)
+            for arch in ("arm64", "x86_64"):
+                subprocess.run(["xcrun", "lipo", tool, "-verify_arch", arch], check=True)
         subprocess.run(["/usr/bin/codesign", "--verify", "--strict", helper], check=True)
         assert subprocess.run([helper], input=b"invalid image", timeout=20, check=False).returncode == 2
         print("PASS: universal app and signed offline OCR helper")
@@ -130,6 +138,8 @@ with TemporaryDirectory(prefix="jarvis-desktop-") as root:
     check(config, settings)
     wait_for_port(port, False)
     print("PASS: owned service stopped", flush=True)
+    subprocess.run([native, config, "owned"], check=True, timeout=95)
+    wait_for_port(port, False)
     with subprocess.Popen(
         [cli, "--vault", vault, "serve", "--port", str(port)],
         stdout=subprocess.DEVNULL,
@@ -139,6 +149,7 @@ with TemporaryDirectory(prefix="jarvis-desktop-") as root:
             wait_for_port(port, True)
             check(config, {**settings, "vault": str(other)}, should_pass=False)
             check(config, {**settings, "executable": str(test / "missing")})
+            subprocess.run([native, config, "external"], check=True, timeout=95)
             assert service.poll() is None and can_connect(port)
             print("PASS: reused service left running", flush=True)
         finally:

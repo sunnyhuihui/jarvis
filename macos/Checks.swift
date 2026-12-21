@@ -1,10 +1,17 @@
 import AppKit
 import UserNotifications
 
-/// No permissions, screen access, launches, notifications or preference writes.
+/// No system permissions, screen access, notifications or user preferences.
 @main
 enum Checks {
     static func main() throws {
+        if CommandLine.arguments.count == 3 {
+            // The Python smoke test supplies only a disposable service and temporary settings.
+            let file = URL(fileURLWithPath: CommandLine.arguments[1])
+            try checkUpdateService(Settings.load(file), owned: CommandLine.arguments[2] == "owned")
+            return
+        }
+        try checkUpdates()
         for app in MacAction.apps.keys {
             precondition(MacAction("open", app) != nil && MacAction("tile", app) != nil)
         }
