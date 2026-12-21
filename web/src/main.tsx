@@ -484,6 +484,7 @@ function App() {
     <div
       className={'app' + (full ? ' focus' : '') + mobileMenu}
       data-unsaved={chat.dirty || undefined}
+      data-answering={chat.busy || undefined}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes('Files')) {
           e.preventDefault()

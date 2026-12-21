@@ -137,7 +137,22 @@ function Intro({
   return (
     <div className="gd-panel">
       <div className="gd-intro">
-        <small>Jarvis · v{version}</small>
+        <div className="gd-version">
+          <small>Jarvis · v{version}</small>
+          {document.documentElement.dataset.native === 'mac' ? (
+            <button className="textbtn" data-host="check-update">
+              <RefreshCw size={13} /> 检查更新
+            </button>
+          ) : (
+            <a
+              href="https://github.com/sunnyhuihui/jarvis/releases/latest"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              查看新版 <ArrowUpRight size={13} />
+            </a>
+          )}
+        </div>
         <h2>让助理接着你的进度工作</h2>
         <p>
           Markdown 笔记与待办保存在本机。Jarvis

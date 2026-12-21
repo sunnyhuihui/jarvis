@@ -93,6 +93,25 @@ dialog.guide {
     background-image: url('/jarvis.png');
   }
 }
+.gd-version {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.gd-version :is(.textbtn, a) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--night-ember, #a9461f);
+  font-size: 12px;
+  font-weight: 550;
+  padding: 2px 0;
+  text-decoration: none;
+}
+.gd-version :is(.textbtn, a):hover {
+  text-decoration: underline;
+}
 .gd-intro small {
   color: var(--night-ember, #a9461f);
   font-weight: 550;
