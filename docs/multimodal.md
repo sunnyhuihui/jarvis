@@ -32,7 +32,7 @@ Mac 桌面版 0.18 起可以在「个人助理 → 操作 Mac → 窗口与截�
 如果需要在无字图片里搜「海边的白帆」，可选用 [Chinese-CLIP](https://huggingface.co/Xenova/chinese-clip-vit-base-patch16)。在安装 Jarvis 的虚拟环境中，进入解压后的完整包目录。先安装语义扩展，再主动下载模型。只运行最后一条命令可检查安装情况。
 
 ```sh
-python -m pip install './jarvis_local_kb-0.18.0-py3-none-any.whl[semantic]'
+python -m pip install './jarvis_local_kb-0.19.0-py3-none-any.whl[semantic]'
 jarvis image-model --install
 jarvis image-model
 ```
@@ -92,11 +92,11 @@ jarvis image-model
 
 ## 运行这个版本
 
-使用 Python 3.11 或更新版本。已取得 0.18.0 完整包时，在其解压目录中打开终端，使用专用虚拟环境。升级已有安装请先备份并退出旧服务，再激活原环境。
+使用 Python 3.11 或更新版本。已取得 0.19.0 完整包时，在其解压目录中打开终端，使用专用虚拟环境。升级已有安装请先备份并退出旧服务，再激活原环境。
 
 ```sh
 shasum -a 256 -c SHA256SUMS
-python -m pip install './jarvis_local_kb-0.18.0-py3-none-any.whl[mcp,crypto]'
+python -m pip install './jarvis_local_kb-0.19.0-py3-none-any.whl[mcp,crypto]'
 jarvis --version
 jarvis demo --port 7732 --open
 ```

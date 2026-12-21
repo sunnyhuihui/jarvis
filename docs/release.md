@@ -44,3 +44,13 @@ uv build --wheel
 ## 桌面与恢复验收
 
 在 macOS 上执行[桌面端构建及隐藏窗口测试](desktop.md)，给公开分发的版本补齐 Developer ID 签名和公证。桌面 ZIP 与 Python wheel 分开发行，核对版本一致。按[加密备份文档](encrypted.md)在临时库完成一次加密备份与恢复，核对错误口令和文件损坏均不会生成目标目录。
+
+## 为 Mac 自动更新签署清单
+
+从 0.19.0 起，每个正式 Release 需要发布一个固定名称的 `Jarvis-update.json`。应用从 [GitHub Latest 的固定附件地址](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases) 读取该清单。草稿与预发布版本不要设为 Latest。
+
+1. 确认版本与 `CHANGELOG.md` 的第一个二级标题一致。该节正文会以纯文本显示在更新弹窗里。使用简短条目。核对中英文安装命令、应用名和同版本的 wheel。
+2. 在本机受保护的发布目录保管 Ed25519 密钥，并离线备份。默认位置是 `~/Library/Application Support/Jarvis Release/ed25519.key`。不要提交、粘贴或上传密钥，也不要在每次发版时重新生成。项目已有公钥的情况下更换密钥会令旧客户端无法验证更新。
+3. 在独立的空发布目录中准备最终的 `Jarvis-X.Y.Z-release.zip`，确认包含同版本的桌面 ZIP 和 wheel。使用安装了 crypto 扩展的环境执行 `.venv/bin/python scripts/sign_update.py dist/Jarvis-X.Y.Z-release.zip`。脚本核对内置公钥和版本，生成同目录下的签名清单。签署后不要再改包。
+4. 上传完整包、Mac 包、wheel、源码、示例、校验清单和签名清单。核对标签的确切提交，发布后回下载清单、完整包和其余附件，并从临时旧版环境演练升级与回退。签名清单引用完整包摘要，应独立于完整包发布。
+5. 独立分发的 fork 须在首次构建前改用自己的 Releases 地址，在私有目录运行 `.venv/bin/python scripts/sign_update.py --init` 生成自己的密钥，并将打印的公钥写入 `macos/Info.plist` 的 `JarvisUpdatePublicKey`。同时更新跳转域名和路径测试。
